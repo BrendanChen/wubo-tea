@@ -14,19 +14,21 @@
   </main>
 
   <ShopFooter />
+  <TeaChat />
   <MobileTabBar v-if="showTabBar" />
 </template>
 
 <script>
 import emitter from '@/methods/emitter'
 import ShopHeader from '@/components/shop/ShopHeader.vue'
+import TeaChat from '@/components/shop/TeaChat.vue'
 import ShopFooter from '@/components/shop/ShopFooter.vue'
 import MobileTabBar from '@/components/shop/MobileTabBar.vue'
 import ToastMessages from '@/components/ToastMessages.vue'
 
 // 前台版型：頂部列 + 內容 + 頁尾 + 手機底部選單
 export default {
-  components: { ShopHeader, ShopFooter, MobileTabBar, ToastMessages },
+  components: { ShopHeader, ShopFooter, MobileTabBar, ToastMessages, TeaChat },
   provide() {
     return { emitter }
   },

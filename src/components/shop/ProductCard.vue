@@ -1,9 +1,13 @@
 <template>
-  <article class="card-p">
-    <router-link :to="`/product/${product.id}`" class="card-p__link">
+  <article class="card-p" :class="{ 'card-p--preview': preview }">
+    <component
+      :is="preview ? 'div' : 'router-link'"
+      :to="preview ? undefined : `/product/${product.id}`"
+      class="card-p__link"
+    >
       <div class="card-p__img">
         <img
-          :src="product.imageUrl"
+          :src="product.imageUrl || fallbackImage"
           :alt="product.title"
           loading="lazy"
           width="300"
@@ -26,8 +30,14 @@
           >
         </p>
       </div>
-    </router-link>
+    </component>
+    <details v-if="preview" class="px-2 pb-2">
+      <summary>查看商品編號</summary>
+      {{ product.id }}
+    </details>
+    <small v-if="preview && !product.imageUrl" class="px-2">商品示意圖</small>
     <button
+      v-if="!preview"
       type="button"
       class="card-p__add"
       :disabled="loading"
@@ -47,14 +57,17 @@
 <script>
 import { categoryLabel } from '@/methods/categories'
 import { getFlavor } from '@/methods/flavor'
+import fallbackImage from '@/assets/images/products-image.jpg'
 
 export default {
   name: 'ProductCard',
   props: {
     product: { type: Object, required: true },
+    preview: { type: Boolean, default: false },
     loading: { type: Boolean, default: false },
   },
   emits: ['add'],
+  data: () => ({ fallbackImage }),
   computed: {
     flavorText() {
       const flavor = getFlavor(this.product)
@@ -196,6 +209,21 @@ export default {
   }
   &:disabled {
     opacity: 0.6;
+  }
+}
+.card-p--preview {
+  height: auto;
+  margin: 8px 0;
+  .card-p__link {
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+  }
+  .card-p__img {
+    flex: 0 0 32%;
+    img {
+      height: auto;
+    }
   }
 }
 </style>

@@ -17,6 +17,16 @@ const routes = [
         component: () => import('../views/UserProducts.vue'),
         meta: { title: '所有商品' },
       },
+      ...(process.env.VUE_APP_LOCAL_CHAT === 'true'
+        ? [
+            {
+              path: 'tea-demo/:id',
+              name: 'tea-demo-product',
+              component: () => import('../views/TeaDemoProduct.vue'),
+              meta: { title: '茶茶商品預覽' },
+            },
+          ]
+        : []),
       {
         path: 'product/:id',
         component: () => import('../views/UserProduct.vue'),
