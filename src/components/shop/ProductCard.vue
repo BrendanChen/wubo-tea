@@ -5,7 +5,7 @@
       :to="preview ? undefined : `/product/${product.id}`"
       class="card-p__link"
     >
-      <div class="card-p__img">
+      <div v-if="showImage" class="card-p__img">
         <img
           :src="product.imageUrl || fallbackImage"
           :alt="product.title"
@@ -35,7 +35,9 @@
       <summary>查看商品編號</summary>
       {{ product.id }}
     </details>
-    <small v-if="preview && !product.imageUrl" class="px-2">商品示意圖</small>
+    <small v-if="preview && showImage && !product.imageUrl" class="px-2"
+      >商品示意圖</small
+    >
     <button
       v-if="!preview"
       type="button"
@@ -64,6 +66,7 @@ export default {
   props: {
     product: { type: Object, required: true },
     preview: { type: Boolean, default: false },
+    showImage: { type: Boolean, default: true },
     loading: { type: Boolean, default: false },
   },
   emits: ['add'],
