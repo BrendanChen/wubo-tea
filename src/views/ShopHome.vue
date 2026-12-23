@@ -2,6 +2,35 @@
   <TeaHut :products="allProducts" />
 
   <div class="ft-container home">
+    <!-- 依喝法選茶 -->
+    <div v-if="status === 'loading'" class="wait" aria-busy="true">
+      <div class="ft-skeleton wait__img"></div>
+      <div>
+        <div class="ft-skeleton wait__line"></div>
+        <div class="ft-skeleton wait__line short"></div>
+      </div>
+      <span class="visually-hidden">商品載入中</span>
+    </div>
+
+    <div v-else-if="status === 'error'" class="ft-state" role="alert">
+      <i class="bi bi-wifi-off" aria-hidden="true"></i>
+      <p>商品載入失敗，請檢查網路連線。</p>
+      <button
+        type="button"
+        class="btn btn-outline-primary"
+        @click="getProducts"
+      >
+        重新載入
+      </button>
+    </div>
+
+    <TeaPicker
+      v-else
+      :products="allProducts"
+      :loading-item="loadingItem"
+      @add="add"
+    />
+
     <!-- 特價 -->
     <section
       v-if="onSale.length"
@@ -25,61 +54,24 @@
       </div>
     </section>
 
-    <!-- 推薦商品 -->
-    <section class="block" aria-labelledby="rec-title">
-      <div class="block__head block__head--bar">
-        <h2 id="rec-title" class="ft-section-title">為你推薦</h2>
-      </div>
-
-      <div v-if="status === 'loading'" class="grid" aria-busy="true">
-        <div v-for="n in 8" :key="n" class="ft-panel ft-skeleton-card">
-          <div class="ft-skeleton ft-skeleton-card__img"></div>
-          <div class="ft-skeleton ft-skeleton-card__line"></div>
-          <div class="ft-skeleton ft-skeleton-card__line short"></div>
-        </div>
-        <span class="visually-hidden">商品載入中</span>
-      </div>
-
-      <div v-else-if="status === 'error'" class="ft-panel ft-state">
-        <i class="bi bi-wifi-off" aria-hidden="true"></i>
-        <p>商品載入失敗，請檢查網路連線。</p>
-        <button
-          type="button"
-          class="btn btn-outline-primary"
-          @click="getProducts"
-        >
-          重新載入
-        </button>
-      </div>
-
-      <div v-else class="grid">
-        <ShopProductCard
-          v-for="item in products"
-          :key="item.id"
-          :product="item"
-          :loading="loadingItem === item.id"
-          @add="add"
-        />
-      </div>
-
-      <div v-if="status === 'done' && products.length" class="text-center mt-4">
-        <router-link to="/products" class="btn btn-outline-primary px-5">
-          查看全部商品
-        </router-link>
-      </div>
-    </section>
+    <p v-if="status === 'done'" class="text-center mt-4">
+      <router-link to="/products" class="btn btn-outline-primary px-5">
+        查看全部商品
+      </router-link>
+    </p>
   </div>
 </template>
 
 <script>
 import ShopProductCard from '@/components/shop/ShopProductCard.vue'
 import TeaHut from '@/components/shop/TeaHut.vue'
+import TeaPicker from '@/components/shop/TeaPicker.vue'
 import { apiUrl } from '@/methods/api'
 import { addToCart } from '@/methods/cartActions'
 
 export default {
   name: 'ShopHome',
-  components: { ShopProductCard, TeaHut },
+  components: { ShopProductCard, TeaHut, TeaPicker },
   data() {
     return {
       allProducts: [],
@@ -88,11 +80,8 @@ export default {
     }
   },
   computed: {
-    products() {
-      return this.allProducts.slice(0, 20)
-    },
     onSale() {
-      return this.products
+      return this.allProducts
         .filter((p) => p.origin_price > p.price)
         .sort((a, b) => b.origin_price / b.price - a.origin_price / a.price)
         .slice(0, 8)
@@ -143,13 +132,6 @@ export default {
   align-items: center;
   margin-bottom: var(--ft-space-3);
 }
-.block__head--bar {
-  padding: var(--ft-space-3) var(--ft-space-4);
-  background: #fff;
-  border-bottom: 3px solid var(--ft-green);
-  border-radius: var(--ft-radius) var(--ft-radius) 0 0;
-  margin-bottom: var(--ft-space-3);
-}
 .more {
   display: inline-flex;
   align-items: center;
@@ -176,16 +158,27 @@ export default {
   scroll-snap-align: start;
 }
 
-.grid {
+// 載入中：和選茶區相同的左圖右文
+.wait {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--ft-space-3);
+  gap: var(--ft-space-5) var(--ft-space-7);
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: var(--ft-space-7) var(--ft-space-2) 4rem;
 
   @media (min-width: 768px) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   }
-  @media (min-width: 1200px) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.wait__img {
+  aspect-ratio: 1 / 1;
+}
+.wait__line {
+  height: 1.5rem;
+  margin-bottom: var(--ft-space-3);
+
+  &.short {
+    width: 40%;
   }
 }
 </style>
