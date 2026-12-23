@@ -31,39 +31,41 @@
       @add="add"
     />
 
-    <!-- 特價 -->
-    <section
-      v-if="onSale.length"
-      class="ft-panel block"
-      aria-labelledby="sale-title"
-    >
-      <div class="block__head">
-        <h2 id="sale-title" class="ft-section-title">限時特價</h2>
-        <router-link to="/products?sort=discount" class="more">
-          看更多 <i class="bi bi-chevron-right" aria-hidden="true"></i>
-        </router-link>
-      </div>
-      <div class="rail">
-        <div v-for="item in onSale" :key="item.id" class="rail__item">
-          <ShopProductCard
-            :product="item"
-            :loading="loadingItem === item.id"
-            @add="add"
-          />
-        </div>
-      </div>
+    <!-- 優惠清單：折扣比例高的排前面 -->
+    <section v-if="onSale.length" class="sale" aria-labelledby="sale-title">
+      <h2 id="sale-title">這幾款正在優惠</h2>
+      <ul>
+        <li v-for="item in onSale.slice(0, 8)" :key="item.id">
+          <router-link :to="`/product/${item.id}`">
+            <b>{{ item.title }}</b>
+            <span class="sale__price">
+              NT${{ $filters.currency(item.price) }}
+              <s
+                ><span class="visually-hidden">原價</span>NT${{
+                  $filters.currency(item.origin_price)
+                }}</s
+              >
+            </span>
+          </router-link>
+        </li>
+      </ul>
+      <router-link
+        v-if="onSale.length > 8"
+        to="/products?sort=discount"
+        class="quiet-link"
+        >看全部 {{ onSale.length }} 款優惠</router-link
+      >
     </section>
 
-    <p v-if="status === 'done'" class="text-center mt-4">
-      <router-link to="/products" class="btn btn-outline-primary px-5">
-        查看全部商品
-      </router-link>
+    <p v-if="status === 'done'" class="all">
+      <router-link to="/products" class="quiet-link"
+        >慢慢看全部 {{ allProducts.length }} 款茶</router-link
+      >
     </p>
   </div>
 </template>
 
 <script>
-import ShopProductCard from '@/components/shop/ShopProductCard.vue'
 import TeaHut from '@/components/shop/TeaHut.vue'
 import TeaPicker from '@/components/shop/TeaPicker.vue'
 import { apiUrl } from '@/methods/api'
@@ -71,7 +73,7 @@ import { addToCart } from '@/methods/cartActions'
 
 export default {
   name: 'ShopHome',
-  components: { ShopProductCard, TeaHut, TeaPicker },
+  components: { TeaHut, TeaPicker },
   data() {
     return {
       allProducts: [],
@@ -84,7 +86,6 @@ export default {
       return this.allProducts
         .filter((p) => p.origin_price > p.price)
         .sort((a, b) => b.origin_price / b.price - a.origin_price / a.price)
-        .slice(0, 8)
     },
   },
   created() {
@@ -119,43 +120,65 @@ export default {
   padding-top: var(--ft-space-4);
 }
 
-// ---- 區塊 ----
-.block {
-  margin-bottom: var(--ft-space-4);
-}
-.ft-panel.block {
-  padding: var(--ft-space-4);
-}
-.block__head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--ft-space-3);
-}
-.more {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ft-space-1);
-  min-height: 44px;
-  font-size: 0.875rem;
-}
+// ---- 優惠清單 ----
+.sale {
+  max-width: 1040px;
+  margin-inline: auto;
+  padding: var(--ft-space-6) var(--ft-space-2) 0;
 
-// 橫向捲動列
-.rail {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 62%;
-  gap: var(--ft-space-3);
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
-  padding-bottom: var(--ft-space-2);
+  h2 {
+    margin: 0;
+    color: var(--ft-green-dark);
+    font-family: 'Noto Serif TC', Georgia, serif;
+    font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem);
+    font-weight: 600;
+  }
+  ul {
+    display: grid;
+    margin: var(--ft-space-4) 0 0;
+    padding: 0;
+    list-style: none;
 
-  @media (min-width: 768px) {
-    grid-auto-columns: calc((100% - 3 * var(--ft-space-3)) / 4);
+    @media (min-width: 768px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 3.5rem;
+    }
+  }
+  li {
+    border-bottom: 1px solid #d9d5c8;
+  }
+  li a {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--ft-space-4);
+    min-height: 56px;
+    color: inherit;
+    text-decoration: none;
+  }
+  li a:hover b {
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+  s {
+    color: var(--ft-muted);
+    font-size: 0.875em;
   }
 }
-.rail__item {
-  scroll-snap-align: start;
+.sale__price {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.all {
+  margin: var(--ft-space-6) 0 0;
+  text-align: center;
+}
+.quiet-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
 }
 
 // 載入中：和選茶區相同的左圖右文
