@@ -52,7 +52,7 @@
           <li v-for="item in order.products" :key="item.id">
             <img
               v-if="item.product.imageUrl"
-              :src="item.product.imageUrl"
+              :src="getProductImage(item.product)"
               :alt="item.product.title"
               width="56"
               height="56"
@@ -136,6 +136,7 @@
 </template>
 
 <script>
+import { getProductImage } from '@/methods/productImage'
 import CheckoutSteps from '@/components/shop/CheckoutSteps.vue'
 import { apiUrl } from '@/methods/api'
 
@@ -155,6 +156,7 @@ export default {
     this.getOrder()
   },
   methods: {
+    getProductImage,
     getOrder() {
       return this.$http
         .get(apiUrl(`order/${this.orderId}`))

@@ -116,7 +116,7 @@
         </div>
 
         <div v-else class="grid">
-          <ProductCard
+          <ShopProductCard
             v-for="item in shown"
             :key="item.id"
             :product="item"
@@ -130,7 +130,7 @@
 </template>
 
 <script>
-import ProductCard from '@/components/shop/ProductCard.vue'
+import ShopProductCard from '@/components/shop/ShopProductCard.vue'
 import { categories, categoryLabel } from '@/methods/categories'
 import { apiUrl } from '@/methods/api'
 import { addToCart } from '@/methods/cartActions'
@@ -138,7 +138,7 @@ import { addToCart } from '@/methods/cartActions'
 // 商品列表：一次取得全部商品，在前端依分類、關鍵字、排序篩選。
 // 分類、搜尋、排序都放在網址參數（?category=&q=&sort=），可以分享或按上一頁。
 export default {
-  components: { ProductCard },
+  components: { ShopProductCard },
   data() {
     return {
       products: [],
@@ -256,10 +256,11 @@ export default {
 
 .layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); // 手機上不讓分類按鈕列撐寬整頁
   gap: var(--ft-space-4);
 
   @media (min-width: 992px) {
-    grid-template-columns: 200px 1fr;
+    grid-template-columns: 200px minmax(0, 1fr);
   }
 }
 
@@ -398,9 +399,6 @@ export default {
 
   @media (min-width: 768px) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  @media (min-width: 1200px) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 </style>

@@ -141,7 +141,7 @@
       </div>
       <div class="rail">
         <div v-for="item in onSale" :key="item.id" class="rail__item">
-          <ProductCard
+          <ShopProductCard
             :product="item"
             :loading="loadingItem === item.id"
             @add="add"
@@ -157,7 +157,7 @@
       </div>
 
       <div v-if="status === 'loading'" class="grid" aria-busy="true">
-        <div v-for="n in 10" :key="n" class="ft-panel ft-skeleton-card">
+        <div v-for="n in 8" :key="n" class="ft-panel ft-skeleton-card">
           <div class="ft-skeleton ft-skeleton-card__img"></div>
           <div class="ft-skeleton ft-skeleton-card__line"></div>
           <div class="ft-skeleton ft-skeleton-card__line short"></div>
@@ -178,7 +178,7 @@
       </div>
 
       <div v-else class="grid">
-        <ProductCard
+        <ShopProductCard
           v-for="item in products"
           :key="item.id"
           :product="item"
@@ -197,14 +197,14 @@
 </template>
 
 <script>
-import ProductCard from '@/components/shop/ProductCard.vue'
+import ShopProductCard from '@/components/shop/ShopProductCard.vue'
 import { categories } from '@/methods/categories'
 import { apiUrl } from '@/methods/api'
 import { addToCart } from '@/methods/cartActions'
 
 export default {
   name: 'ShopHome',
-  components: { ProductCard },
+  components: { ShopProductCard },
   data() {
     return {
       categories,
@@ -375,14 +375,14 @@ export default {
 .rail {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 42%;
+  grid-auto-columns: 62%;
   gap: var(--ft-space-3);
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   padding-bottom: var(--ft-space-2);
 
   @media (min-width: 768px) {
-    grid-auto-columns: calc((100% - 5 * var(--ft-space-3)) / 6);
+    grid-auto-columns: calc((100% - 3 * var(--ft-space-3)) / 4);
   }
 }
 .rail__item {
@@ -395,10 +395,10 @@ export default {
   gap: var(--ft-space-3);
 
   @media (min-width: 768px) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   @media (min-width: 1200px) {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 </style>

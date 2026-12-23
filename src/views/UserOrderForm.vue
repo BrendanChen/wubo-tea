@@ -140,7 +140,7 @@
         <ul class="summary__list">
           <li v-for="item in carts" :key="item.id">
             <img
-              :src="item.product.imageUrl"
+              :src="getProductImage(item.product)"
               :alt="item.product.title"
               width="56"
               height="56"
@@ -176,6 +176,7 @@
 </template>
 
 <script>
+import { getProductImage } from '@/methods/productImage'
 import CheckoutSteps from '@/components/shop/CheckoutSteps.vue'
 import cartHelper from '@/methods/cartHelper'
 import memberAuth from '@/methods/memberAuth'
@@ -220,6 +221,7 @@ export default {
       })
   },
   methods: {
+    getProductImage,
     createOrder() {
       this.submitting = true
       this.submitError = ''

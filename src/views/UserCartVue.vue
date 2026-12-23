@@ -53,7 +53,7 @@
         >
           <router-link :to="`/product/${item.product_id}`" class="item__img">
             <img
-              :src="item.product.imageUrl"
+              :src="getProductImage(item.product)"
               :alt="item.product.title"
               width="80"
               height="80"
@@ -166,6 +166,7 @@
 </template>
 
 <script>
+import { getProductImage } from '@/methods/productImage'
 import QtyStepper from '@/components/shop/QtyStepper.vue'
 import CheckoutSteps from '@/components/shop/CheckoutSteps.vue'
 import cartHelper from '@/methods/cartHelper'
@@ -196,6 +197,7 @@ export default {
     this.getCart()
   },
   methods: {
+    getProductImage,
     getCart(silent = false) {
       if (!silent) this.status = 'loading'
       return this.$http

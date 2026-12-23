@@ -44,6 +44,9 @@
             width="600"
             height="600"
           />
+          <p v-if="showPackNote" class="gallery__note">
+            包裝為設計示意圖，實際包裝可能不同。
+          </p>
           <div
             v-if="images.length > 1"
             class="gallery__thumbs"
@@ -247,6 +250,7 @@ import { categoryLabel } from '@/methods/categories'
 import { apiUrl } from '@/methods/api'
 import { addToCart } from '@/methods/cartActions'
 import { getFlavor } from '@/methods/flavor'
+import { getProductImage, isPackImage } from '@/methods/productImage'
 
 export default {
   components: { QtyStepper },
@@ -322,7 +326,10 @@ export default {
       const extra = Array.isArray(this.product.imagesUrl)
         ? this.product.imagesUrl
         : []
-      return [this.product.imageUrl, ...extra].filter(Boolean)
+      return [getProductImage(this.product), ...extra].filter(Boolean)
+    },
+    showPackNote() {
+      return isPackImage(this.product)
     },
     discount() {
       const { price, origin_price: origin } = this.product
@@ -361,7 +368,7 @@ export default {
         .then((res) => {
           if (!res.data.success) throw new Error('not found')
           this.product = res.data.product
-          this.activeImage = this.product.imageUrl
+          this.activeImage = getProductImage(this.product)
           this.status = 'done'
           document.title = `${this.product.title}｜霧泊茶間`
         })
@@ -393,6 +400,12 @@ export default {
 </script>
 
 <style scoped lang="scss">
+.gallery__note {
+  margin: var(--ft-space-2) 0 0;
+  color: var(--ft-muted);
+  font-size: 0.875rem;
+}
+
 .product-page {
   padding-top: var(--ft-space-3);
 }
