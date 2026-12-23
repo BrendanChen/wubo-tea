@@ -196,8 +196,18 @@ export default {
   created() {
     this.getCart()
   },
+  mounted() {
+    // 停在這頁時，茶茶或 WebMCP 工具加入的商品也要顯示
+    emitter.on('cartUpdated', this.refreshCart)
+  },
+  beforeUnmount() {
+    emitter.off('cartUpdated', this.refreshCart)
+  },
   methods: {
     getProductImage,
+    refreshCart() {
+      return this.getCart(true)
+    },
     getCart(silent = false) {
       if (!silent) this.status = 'loading'
       return this.$http

@@ -20,6 +20,7 @@
 
 <script>
 import emitter from '@/methods/emitter'
+import { registerShopTools } from '@/methods/webmcpTools'
 import ShopHeader from '@/components/shop/ShopHeader.vue'
 import TeaChat from '@/components/shop/TeaChat.vue'
 import ShopFooter from '@/components/shop/ShopFooter.vue'
@@ -37,6 +38,13 @@ export default {
     showTabBar() {
       return !this.$route.meta.ownBottomBar
     },
+  },
+  created() {
+    // 只在前台提供 WebMCP 工具，進入後台或管理員登入頁就撤銷
+    this.removeShopTools = registerShopTools()
+  },
+  beforeUnmount() {
+    this.removeShopTools()
   },
   methods: {
     focusMain() {

@@ -50,6 +50,13 @@ npm run deploy   # 先 build，再用 gh-pages 推 dist/ 到 gh-pages 分支
 - 加入購物車使用 `src/methods/cartActions.js` 的 `addToCart()`，它會同時處理 API、cartHelper 和 toast。同一個商品不會重複加入，數量要到購物車頁調整。
 - 修改購物車流程時，兩處要保持一致。例如清空時要呼叫 `cartHelper.clearCart()`，並檢查頁首與手機底部選單是否更新。
 
+### WebMCP 工具（給瀏覽器 AI Agent）
+
+- `src/methods/webmcpTools.js` 提供 `search_products`、`get_product`、`get_cart`、`add_to_cart`。由 `UserboardVue.vue` 註冊，離開前台就撤銷。瀏覽器不支援 `document.modelContext` 時不做任何事。
+- 工具不開放送出訂單、優惠券、會員與後台功能。新增工具前先讓使用者確認清單。
+- 工具與商品列表共用 `src/methods/productCatalog.js` 的 `filterCatalog()`，加入購物車共用 `addConfirmedItem()`。
+- 購物車頁與填寫訂單頁會監聽 `cartUpdated` 重新讀取購物車，避免送出畫面上沒有顯示的商品。
+
 ### 顧客會員是示範模式
 
 課程 API 沒有顧客帳號功能，所以 `src/methods/memberAuth.js` 把會員資料存在 localStorage（密碼存 SHA-256 雜湊）。畫面只透過 `current / register / login / logout / addOrder` 存取會員。之後要換成真的驗證服務（例如 Firebase），只需要改這個檔案。後台登入與此無關，另用 hexToken 和 API 驗證。

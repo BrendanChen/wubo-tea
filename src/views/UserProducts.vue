@@ -134,6 +134,7 @@ import ShopProductCard from '@/components/shop/ShopProductCard.vue'
 import { categories, categoryLabel } from '@/methods/categories'
 import { apiUrl } from '@/methods/api'
 import { addToCart } from '@/methods/cartActions'
+import { filterCatalog } from '@/methods/productCatalog'
 
 // 商品列表：一次取得全部商品，在前端依分類、關鍵字、排序篩選。
 // 分類、搜尋、排序都放在網址參數（?category=&q=&sort=），可以分享或按上一頁。
@@ -172,14 +173,9 @@ export default {
         : '價格：由低到高排序'
     },
     shown() {
-      const kw = this.keyword.toLowerCase()
-      const list = this.products.filter((p) => {
-        if (this.category !== 'all' && p.category !== this.category)
-          return false
-        if (!kw) return true
-        return [p.title, p.description, p.content]
-          .filter(Boolean)
-          .some((t) => t.toLowerCase().includes(kw))
+      const list = filterCatalog(this.products, {
+        category: this.category,
+        keyword: this.keyword,
       })
       const discountRate = (p) =>
         p.origin_price ? p.price / p.origin_price : 1

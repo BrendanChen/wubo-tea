@@ -179,6 +179,7 @@
 import { getProductImage } from '@/methods/productImage'
 import CheckoutSteps from '@/components/shop/CheckoutSteps.vue'
 import cartHelper from '@/methods/cartHelper'
+import emitter from '@/methods/emitter'
 import memberAuth from '@/methods/memberAuth'
 import { apiUrl } from '@/methods/api'
 
@@ -207,21 +208,31 @@ export default {
     }
   },
   created() {
-    this.$http
-      .get(apiUrl('cart'))
-      .then((res) => {
-        if (res.data.success) {
-          this.carts = res.data.data.carts
-          this.total = res.data.data.total
-          this.finalTotal = res.data.data.final_total ?? res.data.data.total
-        }
-      })
-      .finally(() => {
-        this.status = 'done'
-      })
+    this.loadCart()
+  },
+  mounted() {
+    // 填寫資料時購物車有變動，送出前要看得到最新的商品與金額
+    emitter.on('cartUpdated', this.loadCart)
+  },
+  beforeUnmount() {
+    emitter.off('cartUpdated', this.loadCart)
   },
   methods: {
     getProductImage,
+    loadCart() {
+      return this.$http
+        .get(apiUrl('cart'))
+        .then((res) => {
+          if (res.data.success) {
+            this.carts = res.data.data.carts
+            this.total = res.data.data.total
+            this.finalTotal = res.data.data.final_total ?? res.data.data.total
+          }
+        })
+        .finally(() => {
+          this.status = 'done'
+        })
+    },
     createOrder() {
       this.submitting = true
       this.submitError = ''
