@@ -1,4 +1,4 @@
-# moon-fox-tea
+# wubo-tea
 
 ## Project setup
 
