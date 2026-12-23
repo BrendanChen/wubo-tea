@@ -1,132 +1,7 @@
 <template>
+  <TeaHut :products="allProducts" />
+
   <div class="ft-container home">
-    <!-- 主視覺 -->
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero__text">
-        <p class="hero__eyebrow">霧泊茶間 精選台灣茶</p>
-        <h1 id="hero-title">一杯好茶，<br />讓日常慢下來</h1>
-        <router-link to="/products" class="btn btn-primary btn-lg hero__cta">
-          開始選購 <i class="bi bi-arrow-right" aria-hidden="true"></i>
-        </router-link>
-      </div>
-      <svg
-        class="hero__art"
-        viewBox="0 0 600 340"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <defs>
-          <linearGradient id="hero-porcelain" x2="0.85" y2="1">
-            <stop stop-color="#fff" />
-            <stop offset="1" stop-color="#e8e3d7" />
-          </linearGradient>
-          <radialGradient id="hero-tea-shade" cx="0.38" cy="0.34" r="0.74">
-            <stop stop-color="#fff" stop-opacity="0.18" />
-            <stop offset="0.58" stop-color="#fff" stop-opacity="0" />
-            <stop offset="1" stop-color="#352516" stop-opacity="0.36" />
-          </radialGradient>
-          <filter
-            id="hero-cup-shadow"
-            x="-30%"
-            y="-30%"
-            width="170%"
-            height="175%"
-          >
-            <feDropShadow
-              dx="5"
-              dy="9"
-              stdDeviation="8"
-              flood-color="#453421"
-              flood-opacity="0.19"
-            />
-          </filter>
-          <g id="hero-cup">
-            <circle
-              r="100"
-              fill="url(#hero-porcelain)"
-              stroke="#ded8ca"
-              filter="url(#hero-cup-shadow)"
-            />
-            <circle r="82" fill="none" stroke="#dfd9cc" />
-            <circle r="67" fill="#fffdf8" filter="url(#hero-cup-shadow)" />
-            <circle r="59" fill="currentColor" />
-            <circle r="59" fill="url(#hero-tea-shade)" />
-            <ellipse
-              cx="-19"
-              cy="-22"
-              rx="21"
-              ry="8"
-              transform="rotate(-28 -19 -22)"
-              fill="#fff"
-              opacity="0.27"
-            />
-          </g>
-          <path id="hero-leaf" d="M-11 0Q-1-7 11 0Q0 4-11 0Z" />
-        </defs>
-        <use href="#hero-cup" transform="translate(150 123)" color="#b5481c" />
-        <use
-          href="#hero-cup"
-          transform="translate(320 222) scale(0.88)"
-          color="#d6ad45"
-        />
-        <use
-          href="#hero-cup"
-          transform="translate(475 109) scale(0.8)"
-          color="#a3be45"
-        />
-        <g fill="#614531">
-          <use href="#hero-leaf" transform="translate(74 251) rotate(36)" />
-          <use
-            href="#hero-leaf"
-            transform="translate(95 258) rotate(-29) scale(0.72)"
-          />
-          <use
-            href="#hero-leaf"
-            transform="translate(68 274) rotate(-18) scale(0.67)"
-          />
-          <use
-            href="#hero-leaf"
-            transform="translate(109 242) rotate(-54) scale(0.81)"
-          />
-        </g>
-        <g fill="#62733f">
-          <circle cx="225" cy="283" r="4" />
-          <circle cx="214" cy="296" r="5" />
-          <circle cx="232" cy="300" r="3" />
-          <use href="#hero-leaf" transform="translate(494 226) rotate(-28)" />
-          <use
-            href="#hero-leaf"
-            transform="translate(515 218) rotate(-60) scale(0.75)"
-          />
-          <use
-            href="#hero-leaf"
-            transform="translate(525 202) rotate(25) scale(0.54)"
-          />
-        </g>
-      </svg>
-    </section>
-
-    <!-- 分類捷徑 -->
-    <nav class="ft-panel cats" aria-label="商品分類">
-      <router-link to="/products" class="cat">
-        <span class="cat__icon"
-          ><i class="bi bi-grid-fill" aria-hidden="true"></i
-        ></span>
-        全部商品
-      </router-link>
-      <router-link
-        v-for="c in categories"
-        :key="c.value"
-        :to="{ path: '/products', query: { category: c.value } }"
-        class="cat"
-      >
-        <span class="cat__icon"
-          ><i class="bi" :class="c.icon" aria-hidden="true"></i
-        ></span>
-        {{ c.label }}
-      </router-link>
-    </nav>
-
     <!-- 特價 -->
     <section
       v-if="onSale.length"
@@ -198,22 +73,24 @@
 
 <script>
 import ShopProductCard from '@/components/shop/ShopProductCard.vue'
-import { categories } from '@/methods/categories'
+import TeaHut from '@/components/shop/TeaHut.vue'
 import { apiUrl } from '@/methods/api'
 import { addToCart } from '@/methods/cartActions'
 
 export default {
   name: 'ShopHome',
-  components: { ShopProductCard },
+  components: { ShopProductCard, TeaHut },
   data() {
     return {
-      categories,
-      products: [],
+      allProducts: [],
       status: 'loading', // loading | done | error
       loadingItem: '',
     }
   },
   computed: {
+    products() {
+      return this.allProducts.slice(0, 20)
+    },
     onSale() {
       return this.products
         .filter((p) => p.origin_price > p.price)
@@ -231,7 +108,7 @@ export default {
         .get(apiUrl('products/all'))
         .then((res) => {
           if (!res.data.success) throw new Error('api')
-          this.products = res.data.products.slice(0, 20)
+          this.allProducts = res.data.products
           this.status = 'done'
         })
         .catch(() => {
@@ -251,96 +128,6 @@ export default {
 <style scoped lang="scss">
 .home {
   padding-top: var(--ft-space-4);
-}
-
-// ---- 主視覺 ----
-.hero {
-  display: grid;
-  align-items: center;
-  overflow: hidden;
-  border-radius: var(--ft-radius);
-  margin-bottom: var(--ft-space-4);
-  padding: var(--ft-space-5);
-  color: var(--ft-green-dark);
-  background: linear-gradient(125deg, #faf6ed, #f3ede1 60%, #e8deca);
-
-  @media (min-width: 768px) {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    padding: var(--ft-space-5) var(--ft-space-7);
-  }
-}
-.hero__art {
-  display: block;
-  width: 100%;
-  height: auto;
-  max-height: 200px;
-
-  @media (min-width: 768px) {
-    max-height: 335px;
-  }
-}
-.hero__text {
-  h1 {
-    margin-bottom: var(--ft-space-4);
-    font-family: Georgia, 'Noto Serif TC', serif;
-    font-size: clamp(1.75rem, 4vw, 2.75rem);
-  }
-}
-.hero__eyebrow {
-  margin-bottom: var(--ft-space-2);
-  font-size: 0.875rem;
-  letter-spacing: 0.1em;
-}
-.hero__cta {
-  font-weight: 700;
-}
-
-// ---- 分類捷徑 ----
-.cats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  row-gap: var(--ft-space-3);
-  margin-bottom: var(--ft-space-4);
-  padding: var(--ft-space-4) var(--ft-space-2);
-
-  @media (min-width: 768px) {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
-  }
-}
-.cat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--ft-space-2);
-  padding: var(--ft-space-2) 0;
-  border-radius: var(--ft-radius);
-  color: var(--ft-ink);
-  font-size: 0.75rem;
-  text-align: center;
-  text-decoration: none;
-
-  &:hover {
-    color: var(--ft-green);
-  }
-  @media (min-width: 768px) {
-    font-size: 0.875rem;
-  }
-}
-.cat__icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--ft-green-soft);
-  color: var(--ft-green);
-  font-size: 1.375rem;
-
-  @media (min-width: 768px) {
-    width: 60px;
-    height: 60px;
-    font-size: 1.625rem;
-  }
 }
 
 // ---- 區塊 ----
