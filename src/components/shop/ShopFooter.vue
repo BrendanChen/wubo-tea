@@ -45,7 +45,11 @@ export default {
       year: new Date().getFullYear(),
       // 以下是示意文字，請改成你實際的運送與退換貨政策
       promises: [
-        { icon: 'bi-truck', title: '滿千免運', text: '全台宅配 2–3 天到貨' },
+        {
+          icon: 'bi-truck',
+          title: '滿千免運',
+          text: '本島宅配，出貨後 2–3 天到貨',
+        },
         { icon: 'bi-flower2', title: '產地直送', text: '茶農直接合作' },
         {
           icon: 'bi-arrow-repeat',
