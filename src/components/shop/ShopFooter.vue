@@ -47,7 +47,11 @@ export default {
       promises: [
         { icon: 'bi-truck', title: '滿千免運', text: '全台宅配 2–3 天到貨' },
         { icon: 'bi-flower2', title: '產地直送', text: '茶農直接合作' },
-        { icon: 'bi-arrow-repeat', title: '7 天鑑賞期', text: '未拆封可退換' },
+        {
+          icon: 'bi-arrow-repeat',
+          title: '7 天鑑賞期',
+          text: '可申請退貨，詳見常見問題',
+        },
         { icon: 'bi-shield-check', title: '安心付款', text: '多種付款方式' },
       ],
     }
