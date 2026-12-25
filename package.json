@@ -2,7 +2,7 @@
   "name": "wubo-tea",
   "version": "0.1.0",
   "private": true,
-  "homepage": "https://BrendanChen.github.io/moon-fox-tea",
+  "homepage": "https://brendanchen.github.io/wubo-tea/",
   "scripts": {
     "serve": "vue-cli-service serve",
     "serve:chat": "vue-cli-service serve --mode chat",

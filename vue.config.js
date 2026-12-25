@@ -1,5 +1,5 @@
 module.exports = {
-  // GitHub Pages 網址在 /moon-fox-tea/ 底下，用相對路徑才找得到 JS、CSS
+  // GitHub Pages 網址在 /wubo-tea/ 底下，用相對路徑才找得到 JS、CSS
   publicPath: './',
   devServer: {
     // 避免開發伺服器壓縮時暫存小型串流事件。
