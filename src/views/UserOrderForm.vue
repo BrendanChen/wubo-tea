@@ -23,7 +23,10 @@
         class="ft-panel form-box"
         @submit="createOrder"
       >
-        <h1 class="ft-section-title mb-4">收件資訊</h1>
+        <h1 class="ft-section-title mb-3">收件資訊</h1>
+        <p class="practice-note">
+          這是前端練習作品，不會實際收款或出貨，請勿填寫真實個人資料。
+        </p>
 
         <div class="row g-3">
           <div class="col-md-6">
@@ -280,6 +283,12 @@ export default {
   @media (min-width: 768px) {
     padding: var(--ft-space-6);
   }
+}
+.practice-note {
+  margin-bottom: var(--ft-space-5);
+  padding: var(--ft-space-3) var(--ft-space-4);
+  border-radius: 8px;
+  background: var(--ft-green-soft);
 }
 .req {
   color: var(--ft-red);

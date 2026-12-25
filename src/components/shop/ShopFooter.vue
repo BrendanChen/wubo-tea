@@ -1,6 +1,9 @@
 <template>
   <footer class="shop-footer">
     <div class="ft-container">
+      <p class="practice">
+        這是前端練習作品，不會實際收款或出貨，請勿填寫真實個人資料。
+      </p>
       <div class="promises">
         <div v-for="p in promises" :key="p.title" class="promise">
           <i class="bi" :class="p.icon" aria-hidden="true"></i>
@@ -136,6 +139,10 @@ export default {
 .muted,
 .copy {
   color: var(--ft-muted);
+}
+.practice {
+  margin-bottom: var(--ft-space-5);
+  text-align: center;
 }
 .copy {
   margin: 0;
