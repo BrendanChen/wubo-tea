@@ -1,0 +1,58 @@
+name: 建置與部署
+
+on:
+  # 開 PR 時只建置，確認沒有改壞
+  pull_request:
+    branches: [main]
+  # 合併到 main 後，建置並等待核准部署
+  push:
+    branches: [main]
+  # 也可以在 GitHub 的 Actions 頁面手動執行
+  workflow_dispatch:
+
+# 預設只能讀取程式碼
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: 建置
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      # ESLint 相關套件有版本衝突，安裝時放寬檢查
+      - run: npm ci --legacy-peer-deps
+      - run: npm run build
+      # 只有 main 的成品才保留給部署使用
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    name: 部署到公開網站
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # 核准關卡：GitHub 會停在這裡，等店主按下核准
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    # 一次只部署一個版本，不中斷進行中的部署
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
