@@ -47,7 +47,7 @@ export default {
       promises: [
         {
           icon: 'bi-truck',
-          title: '滿千免運',
+          title: '宅配到府',
           text: '本島宅配，出貨後 2–3 天到貨',
         },
         { icon: 'bi-flower2', title: '產地直送', text: '茶農直接合作' },

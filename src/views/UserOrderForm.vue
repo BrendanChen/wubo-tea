@@ -106,7 +106,7 @@
               name="message"
               rows="3"
               class="form-control"
-              placeholder="想對我們說的話、配送時段等（選填）"
+              placeholder="想對我們說的話（選填）"
             ></textarea>
           </div>
         </div>
