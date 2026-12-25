@@ -33,7 +33,7 @@
 
     <!-- 優惠清單：折扣比例高的排前面 -->
     <section v-if="onSale.length" class="sale" aria-labelledby="sale-title">
-      <h2 id="sale-title">這幾款正在優惠</h2>
+      <h2 id="sale-title">趁優惠，選一款慢慢喝</h2>
       <ul>
         <li v-for="item in onSale.slice(0, 8)" :key="item.id">
           <router-link :to="`/product/${item.id}`">
