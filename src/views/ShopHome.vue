@@ -65,54 +65,48 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref } from 'vue'
+import axios from 'axios'
 import TeaHut from '@/components/shop/TeaHut.vue'
 import TeaPicker from '@/components/shop/TeaPicker.vue'
 import { apiUrl } from '@/methods/api'
-import { addToCart } from '@/methods/cartActions'
+import { useCartStore } from '@/stores/cart'
 
-export default {
-  name: 'ShopHome',
-  components: { TeaHut, TeaPicker },
-  data() {
-    return {
-      allProducts: [],
-      status: 'loading', // loading | done | error
-      loadingItem: '',
-    }
-  },
-  computed: {
-    onSale() {
-      return this.allProducts
-        .filter((p) => p.origin_price > p.price)
-        .sort((a, b) => b.origin_price / b.price - a.origin_price / a.price)
-    },
-  },
-  created() {
-    this.getProducts()
-  },
-  methods: {
-    getProducts() {
-      this.status = 'loading'
-      this.$http
-        .get(apiUrl('products/all'))
-        .then((res) => {
-          if (!res.data.success) throw new Error('api')
-          this.allProducts = res.data.products
-          this.status = 'done'
-        })
-        .catch(() => {
-          this.status = 'error'
-        })
-    },
-    add(id) {
-      this.loadingItem = id
-      addToCart(id).finally(() => {
-        this.loadingItem = ''
-      })
-    },
-  },
+const cart = useCartStore()
+
+const allProducts = ref([])
+const status = ref('loading') // loading | done | error
+const loadingItem = ref('')
+
+const onSale = computed(() =>
+  allProducts.value
+    .filter((p) => p.origin_price > p.price)
+    .sort((a, b) => b.origin_price / b.price - a.origin_price / a.price),
+)
+
+function getProducts() {
+  status.value = 'loading'
+  axios
+    .get(apiUrl('products/all'))
+    .then((res) => {
+      if (!res.data.success) throw new Error('api')
+      allProducts.value = res.data.products
+      status.value = 'done'
+    })
+    .catch(() => {
+      status.value = 'error'
+    })
 }
+
+function add(id) {
+  loadingItem.value = id
+  cart.addToCart(id).finally(() => {
+    loadingItem.value = ''
+  })
+}
+
+getProducts()
 </script>
 
 <style scoped lang="scss">

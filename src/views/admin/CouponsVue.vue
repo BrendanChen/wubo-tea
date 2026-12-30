@@ -99,107 +99,106 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref, useTemplateRef } from 'vue'
+import axios from 'axios'
 import PaginationVue from '@/components/PaginationVue.vue'
 import DelModal from '@/components/DelModal.vue'
 import CouponModal from '@/components/admin/CouponModal.vue'
 import { adminUrl } from '@/methods/api'
+import { useToastStore } from '@/stores/toast'
 
-export default {
-  components: { PaginationVue, DelModal, CouponModal },
-  inject: ['emitter'],
-  data() {
-    return {
-      coupons: [],
-      pagination: {},
-      isLoading: false,
-      tempCoupon: {},
-      isNew: false,
-      saving: false,
-    }
-  },
-  created() {
-    this.getCoupons()
-  },
-  methods: {
-    getCoupons(page = 1) {
-      this.isLoading = true
-      this.$http
-        .get(adminUrl(`coupons?page=${page}`))
-        .then((res) => {
-          if (res.data.success) {
-            this.coupons = res.data.coupons
-            this.pagination = res.data.pagination
-          }
-        })
-        .finally(() => {
-          this.isLoading = false
-        })
-    },
-    formatDate(unix) {
-      return new Date(unix * 1000).toLocaleDateString('zh-TW')
-    },
-    isExpired(item) {
-      return item.due_date * 1000 < Date.now()
-    },
-    openModal(isNew, item) {
-      this.tempCoupon = isNew ? {} : { ...item }
-      this.isNew = isNew
-      this.$refs.couponModal.showModal()
-    },
-    updateCoupon(coupon) {
-      const api = this.isNew
-        ? adminUrl('coupon')
-        : adminUrl(`coupon/${coupon.id}`)
-      const method = this.isNew ? 'post' : 'put'
-      this.saving = true
-      this.$http[method](api, { data: coupon })
-        .then((res) => {
-          if (res.data.success) {
-            this.$refs.couponModal.hideModal()
-            this.getCoupons(this.pagination.current_page || 1)
-            this.emitter.emit('push-message', {
-              style: 'success',
-              title: this.isNew ? '優惠券已新增' : '優惠券已更新',
-            })
-          } else {
-            const msg = res.data.message
-            this.emitter.emit('push-message', {
-              style: 'danger',
-              title: '儲存失敗',
-              content: Array.isArray(msg) ? msg.join('、') : msg,
-            })
-          }
-        })
-        .catch(() => {
-          this.emitter.emit('push-message', {
-            style: 'danger',
-            title: '儲存失敗',
-            content: '請檢查網路連線',
-          })
-        })
-        .finally(() => {
-          this.saving = false
-        })
-    },
-    openDel(item) {
-      this.tempCoupon = { ...item }
-      this.$refs.delModal.showModal()
-    },
-    delCoupon() {
-      this.$http
-        .delete(adminUrl(`coupon/${this.tempCoupon.id}`))
-        .then((res) => {
-          this.$refs.delModal.hideModal()
-          this.emitter.emit('push-message', {
-            style: res.data.success ? 'success' : 'danger',
-            title: res.data.success ? '優惠券已刪除' : '刪除失敗',
-          })
-          this.getCoupons(this.pagination.current_page || 1)
-        })
-    },
-  },
+const toast = useToastStore()
+const couponModal = useTemplateRef('couponModal')
+const delModal = useTemplateRef('delModal')
+
+const coupons = ref([])
+const pagination = ref({})
+const isLoading = ref(false)
+const tempCoupon = ref({})
+const isNew = ref(false)
+const saving = ref(false)
+
+function getCoupons(page = 1) {
+  isLoading.value = true
+  axios
+    .get(adminUrl(`coupons?page=${page}`))
+    .then((res) => {
+      if (res.data.success) {
+        coupons.value = res.data.coupons
+        pagination.value = res.data.pagination
+      }
+    })
+    .finally(() => {
+      isLoading.value = false
+    })
 }
+
+function formatDate(unix) {
+  return new Date(unix * 1000).toLocaleDateString('zh-TW')
+}
+
+function isExpired(item) {
+  return item.due_date * 1000 < Date.now()
+}
+
+function openModal(createNew, item) {
+  tempCoupon.value = createNew ? {} : { ...item }
+  isNew.value = createNew
+  couponModal.value.showModal()
+}
+
+function updateCoupon(coupon) {
+  const api = isNew.value ? adminUrl('coupon') : adminUrl(`coupon/${coupon.id}`)
+  const method = isNew.value ? 'post' : 'put'
+  saving.value = true
+  axios[method](api, { data: coupon })
+    .then((res) => {
+      if (res.data.success) {
+        couponModal.value.hideModal()
+        getCoupons(pagination.value.current_page || 1)
+        toast.push({
+          style: 'success',
+          title: isNew.value ? '優惠券已新增' : '優惠券已更新',
+        })
+      } else {
+        const msg = res.data.message
+        toast.push({
+          style: 'danger',
+          title: '儲存失敗',
+          content: Array.isArray(msg) ? msg.join('、') : msg,
+        })
+      }
+    })
+    .catch(() => {
+      toast.push({
+        style: 'danger',
+        title: '儲存失敗',
+        content: '請檢查網路連線',
+      })
+    })
+    .finally(() => {
+      saving.value = false
+    })
+}
+
+function openDel(item) {
+  tempCoupon.value = { ...item }
+  delModal.value.showModal()
+}
+
+function delCoupon() {
+  axios.delete(adminUrl(`coupon/${tempCoupon.value.id}`)).then((res) => {
+    delModal.value.hideModal()
+    toast.push({
+      style: res.data.success ? 'success' : 'danger',
+      title: res.data.success ? '優惠券已刪除' : '刪除失敗',
+    })
+    getCoupons(pagination.value.current_page || 1)
+  })
+}
+
+getCoupons()
 </script>
 
 <style scoped>

@@ -105,105 +105,102 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref, useTemplateRef } from 'vue'
+import axios from 'axios'
 import PaginationVue from '@/components/PaginationVue.vue'
 import DelModal from '@/components/DelModal.vue'
 import OrderModal from '@/components/admin/OrderModal.vue'
 import { adminUrl } from '@/methods/api'
+import { useToastStore } from '@/stores/toast'
 
-export default {
-  components: { PaginationVue, DelModal, OrderModal },
-  inject: ['emitter'],
-  data() {
-    return {
-      orders: [],
-      pagination: {},
-      isLoading: false,
-      tempOrder: {},
-      delItem: {},
-      savingId: '',
-    }
-  },
-  created() {
-    this.getOrders()
-  },
-  methods: {
-    getOrders(page = 1) {
-      this.isLoading = true
-      this.$http
-        .get(adminUrl(`orders?page=${page}`))
-        .then((res) => {
-          if (res.data.success) {
-            this.orders = res.data.orders
-            this.pagination = res.data.pagination
-          }
-        })
-        .finally(() => {
-          this.isLoading = false
-        })
-    },
-    formatDate(unix) {
-      return unix
-        ? new Date(unix * 1000).toLocaleString('zh-TW', {
-            dateStyle: 'short',
-            timeStyle: 'short',
-          })
-        : ''
-    },
-    productSummary(order) {
-      const items = Object.values(order.products || {})
-      if (!items.length) return '—'
-      const first = items[0].product?.title || ''
-      return items.length > 1 ? `${first} 等 ${items.length} 項` : first
-    },
-    openOrder(item) {
-      this.tempOrder = { ...item }
-      this.$refs.orderModal.showModal()
-    },
-    updatePaid(order) {
-      this.savingId = order.id
-      this.$http
-        .put(adminUrl(`order/${order.id}`), { data: { ...order } })
-        .then((res) => {
-          if (!res.data.success) throw new Error('api')
-          // 同步列表與彈窗裡的狀態
-          const target = this.orders.find((o) => o.id === order.id)
-          if (target) target.is_paid = order.is_paid
-          if (this.tempOrder.id === order.id)
-            this.tempOrder = { ...this.tempOrder, is_paid: order.is_paid }
-          this.emitter.emit('push-message', {
-            style: 'success',
-            title: '付款狀態已更新',
-          })
-        })
-        .catch(() => {
-          this.emitter.emit('push-message', {
-            style: 'danger',
-            title: '更新失敗',
-          })
-          this.getOrders(this.pagination.current_page || 1)
-        })
-        .finally(() => {
-          this.savingId = ''
-        })
-    },
-    openDel(item) {
-      this.delItem = {
-        id: item.id,
-        title: `${item.user?.name || ''} 的訂單（$${item.total}）`,
+const toast = useToastStore()
+const orderModal = useTemplateRef('orderModal')
+const delModal = useTemplateRef('delModal')
+
+const orders = ref([])
+const pagination = ref({})
+const isLoading = ref(false)
+const tempOrder = ref({})
+const delItem = ref({})
+const savingId = ref('')
+
+function getOrders(page = 1) {
+  isLoading.value = true
+  axios
+    .get(adminUrl(`orders?page=${page}`))
+    .then((res) => {
+      if (res.data.success) {
+        orders.value = res.data.orders
+        pagination.value = res.data.pagination
       }
-      this.$refs.delModal.showModal()
-    },
-    delOrder() {
-      this.$http.delete(adminUrl(`order/${this.delItem.id}`)).then((res) => {
-        this.$refs.delModal.hideModal()
-        this.emitter.emit('push-message', {
-          style: res.data.success ? 'success' : 'danger',
-          title: res.data.success ? '訂單已刪除' : '刪除失敗',
-        })
-        this.getOrders(this.pagination.current_page || 1)
-      })
-    },
-  },
+    })
+    .finally(() => {
+      isLoading.value = false
+    })
 }
+
+function formatDate(unix) {
+  return unix
+    ? new Date(unix * 1000).toLocaleString('zh-TW', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+      })
+    : ''
+}
+
+function productSummary(order) {
+  const items = Object.values(order.products || {})
+  if (!items.length) return '—'
+  const first = items[0].product?.title || ''
+  return items.length > 1 ? `${first} 等 ${items.length} 項` : first
+}
+
+function openOrder(item) {
+  tempOrder.value = { ...item }
+  orderModal.value.showModal()
+}
+
+function updatePaid(order) {
+  savingId.value = order.id
+  axios
+    .put(adminUrl(`order/${order.id}`), { data: { ...order } })
+    .then((res) => {
+      if (!res.data.success) throw new Error('api')
+      // 同步列表與彈窗裡的狀態
+      const target = orders.value.find((o) => o.id === order.id)
+      if (target) target.is_paid = order.is_paid
+      if (tempOrder.value.id === order.id)
+        tempOrder.value = { ...tempOrder.value, is_paid: order.is_paid }
+      toast.push({ style: 'success', title: '付款狀態已更新' })
+    })
+    .catch(() => {
+      toast.push({ style: 'danger', title: '更新失敗' })
+      getOrders(pagination.value.current_page || 1)
+    })
+    .finally(() => {
+      savingId.value = ''
+    })
+}
+
+function openDel(item) {
+  delItem.value = {
+    id: item.id,
+    title: `${item.user?.name || ''} 的訂單（$${item.total}）`,
+  }
+  delModal.value.showModal()
+}
+
+function delOrder() {
+  axios.delete(adminUrl(`order/${delItem.value.id}`)).then((res) => {
+    delModal.value.hideModal()
+    toast.push({
+      style: res.data.success ? 'success' : 'danger',
+      title: res.data.success ? '訂單已刪除' : '刪除失敗',
+    })
+    getOrders(pagination.value.current_page || 1)
+  })
+}
+
+getOrders()
 </script>

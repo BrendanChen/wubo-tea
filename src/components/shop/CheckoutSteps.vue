@@ -15,17 +15,13 @@
   </ol>
 </template>
 
-<script>
-export default {
-  name: 'CheckoutSteps',
-  props: {
-    // 0 購物車、1 填寫資料、2 付款、3 完成
-    current: { type: Number, default: 0 },
-  },
-  data() {
-    return { steps: ['購物車', '填寫資料', '確認付款', '訂購完成'] }
-  },
-}
+<script setup>
+defineProps({
+  // 0 購物車、1 填寫資料、2 付款、3 完成
+  current: { type: Number, default: 0 },
+})
+
+const steps = ['購物車', '填寫資料', '確認付款', '訂購完成']
 </script>
 
 <style scoped lang="scss">

@@ -24,24 +24,14 @@
   </nav>
 </template>
 
-<script>
-export default {
-  name: 'AdminSidebar',
-  emits: ['logout', 'navigate'],
-  data() {
-    return {
-      menu: [
-        { to: '/dashboard/products', label: '產品管理', icon: 'bi-box-seam' },
-        { to: '/dashboard/orders', label: '訂單管理', icon: 'bi-receipt' },
-        {
-          to: '/dashboard/coupons',
-          label: '優惠券',
-          icon: 'bi-ticket-perforated',
-        },
-      ],
-    }
-  },
-}
+<script setup>
+defineEmits(['logout', 'navigate'])
+
+const menu = [
+  { to: '/dashboard/products', label: '產品管理', icon: 'bi-box-seam' },
+  { to: '/dashboard/orders', label: '訂單管理', icon: 'bi-receipt' },
+  { to: '/dashboard/coupons', label: '優惠券', icon: 'bi-ticket-perforated' },
+]
 </script>
 
 <style scoped lang="scss">

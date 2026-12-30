@@ -1,5 +1,3 @@
-import emitter from './emitter'
-
 // 顧客會員登入（示範模式）
 // ---------------------------------------------------------------
 // 目前使用的課程 API 沒有「顧客帳號」功能，所以這裡先把帳號存在
@@ -8,7 +6,7 @@ import emitter from './emitter'
 //
 // 之後要接真正的會員系統（例如 Firebase Authentication），
 // 只要把下面 register / login / logout / current 換成呼叫該服務即可，
-// 畫面元件都只透過這四個函式存取會員。
+// 畫面元件都透過 stores/member.js 存取會員。
 // ---------------------------------------------------------------
 export const IS_DEMO = true
 
@@ -71,7 +69,6 @@ async function register({ name, email, password }) {
   })
   writeUsers(users)
   localStorage.setItem(SESSION_KEY, key)
-  emitter.emit('memberChanged')
   return current()
 }
 
@@ -82,13 +79,11 @@ async function login({ email, password }) {
     throw new Error('帳號或密碼錯誤')
   }
   localStorage.setItem(SESSION_KEY, key)
-  emitter.emit('memberChanged')
   return current()
 }
 
 function logout() {
   localStorage.removeItem(SESSION_KEY)
-  emitter.emit('memberChanged')
 }
 
 // 會員下單後，記下訂單編號，會員中心可以查看

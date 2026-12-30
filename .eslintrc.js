@@ -2,6 +2,8 @@ module.exports = {
   root: true,
   env: {
     node: true,
+    // 讓 ESLint 認得 <script setup> 的 defineProps、defineEmits、defineExpose
+    'vue/setup-compiler-macros': true,
   },
   extends: [
     'plugin:vue/vue3-essential',

@@ -40,61 +40,57 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { useRouter } from 'vue-router'
+import axios from 'axios'
 import Offcanvas from 'bootstrap/js/dist/offcanvas'
-import emitter from '@/methods/emitter'
 import ToastMessages from '@/components/ToastMessages.vue'
 import AdminSidebar from '@/components/admin/AdminSidebar.vue'
 import { rootUrl } from '@/methods/api'
 
-export default {
-  components: { AdminSidebar, ToastMessages },
-  provide() {
-    return { emitter }
-  },
-  data() {
-    return { checked: false }
-  },
-  created() {
-    // 讀取登入時存的 token，驗證失敗就回到登入頁（邏輯同原本）
-    const token = document.cookie.replace(
-      /(?:(?:^|.*;\s*)hexToken\s*=\s*([^;]*).*$)|^.*$/,
-      '$1',
-    )
-    this.$http.defaults.headers.common.Authorization = token
-    this.$http
-      .post(rootUrl('api/user/check'))
-      .then((res) => {
-        if (!res.data.success) {
-          this.$router.push('/login')
-        } else {
-          this.checked = true
-        }
-      })
-      .catch(() => {
-        this.$router.push('/login')
-      })
-  },
-  mounted() {
-    document.body.classList.add('is-admin')
-  },
-  beforeUnmount() {
-    document.body.classList.remove('is-admin')
-  },
-  methods: {
-    closeDrawer() {
-      const drawer = Offcanvas.getInstance(this.$refs.drawer)
-      if (drawer) drawer.hide()
-    },
-    logout() {
-      this.closeDrawer()
-      this.$http.post(rootUrl('logout')).finally(() => {
-        document.cookie = 'hexToken=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
-        delete this.$http.defaults.headers.common.Authorization
-        this.$router.push('/login')
-      })
-    },
-  },
+const router = useRouter()
+const drawerEl = useTemplateRef('drawer')
+const checked = ref(false)
+
+// 讀取登入時存的 token，驗證失敗就回到登入頁（邏輯同原本）
+const token = document.cookie.replace(
+  /(?:(?:^|.*;\s*)hexToken\s*=\s*([^;]*).*$)|^.*$/,
+  '$1',
+)
+axios.defaults.headers.common.Authorization = token
+axios
+  .post(rootUrl('api/user/check'))
+  .then((res) => {
+    if (!res.data.success) {
+      router.push('/login')
+    } else {
+      checked.value = true
+    }
+  })
+  .catch(() => {
+    router.push('/login')
+  })
+
+onMounted(() => {
+  document.body.classList.add('is-admin')
+})
+onBeforeUnmount(() => {
+  document.body.classList.remove('is-admin')
+})
+
+function closeDrawer() {
+  const drawer = Offcanvas.getInstance(drawerEl.value)
+  if (drawer) drawer.hide()
+}
+
+function logout() {
+  closeDrawer()
+  axios.post(rootUrl('logout')).finally(() => {
+    document.cookie = 'hexToken=; expires=Thu, 01 Jan 1970 00:00:00 GMT'
+    delete axios.defaults.headers.common.Authorization
+    router.push('/login')
+  })
 }
 </script>
 

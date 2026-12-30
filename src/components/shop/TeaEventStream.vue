@@ -43,47 +43,48 @@
   </aside>
 </template>
 
-<script>
-export default {
-  props: { requests: { type: Array, required: true } },
-  emits: ['close'],
-  data() {
-    return { selected: Math.max(this.requests.length - 1, 0) }
+<script setup>
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+
+const props = defineProps({ requests: { type: Array, required: true } })
+defineEmits(['close'])
+
+const listEl = useTemplateRef('list')
+const selected = ref(Math.max(props.requests.length - 1, 0))
+const current = computed(() => props.requests[selected.value])
+
+watch(
+  () => props.requests.length,
+  (length) => {
+    selected.value = Math.max(length - 1, 0)
   },
-  computed: {
-    current() {
-      return this.requests[this.selected]
-    },
+)
+watch(
+  () => current.value?.events.length,
+  () => {
+    const list = listEl.value
+    if (
+      list &&
+      list.scrollHeight - list.scrollTop - list.clientHeight < 45 &&
+      !list.querySelector('details[open]')
+    ) {
+      nextTick(() => {
+        list.scrollTop = list.scrollHeight
+      })
+    }
   },
-  watch: {
-    'requests.length'(length) {
-      this.selected = Math.max(length - 1, 0)
-    },
-    'current.events.length'() {
-      const list = this.$refs.list
-      if (
-        list &&
-        list.scrollHeight - list.scrollTop - list.clientHeight < 45 &&
-        !list.querySelector('details[open]')
-      ) {
-        this.$nextTick(() => {
-          list.scrollTop = list.scrollHeight
-        })
-      }
-    },
-  },
-  methods: {
-    duration(ms) {
-      return ms === null ? '—' : ms + ' ms'
-    },
-    color(type) {
-      if (type.includes('error') || type === 'abort') return 'error'
-      if (type.includes('approval')) return 'approval'
-      if (type.includes('step')) return 'step'
-      if (type.startsWith('text')) return 'text'
-      return 'tool'
-    },
-  },
+)
+
+function duration(ms) {
+  return ms === null ? '—' : ms + ' ms'
+}
+
+function color(type) {
+  if (type.includes('error') || type === 'abort') return 'error'
+  if (type.includes('approval')) return 'approval'
+  if (type.includes('step')) return 'step'
+  if (type.startsWith('text')) return 'text'
+  return 'tool'
 }
 </script>
 

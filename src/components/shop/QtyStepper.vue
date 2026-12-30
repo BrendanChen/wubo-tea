@@ -16,7 +16,7 @@
       :value="modelValue"
       :disabled="disabled"
       aria-label="數量"
-      @change="set(Number($event.target.value))"
+      @change="onChange"
     />
     <button
       type="button"
@@ -29,29 +29,27 @@
   </div>
 </template>
 
-<script>
+<script setup>
 // 數量選擇器：v-model 綁定數量，數值會限制在 min ~ max 之間
-export default {
-  name: 'QtyStepper',
-  props: {
-    modelValue: { type: Number, default: 1 },
-    min: { type: Number, default: 1 },
-    max: { type: Number, default: 99 },
-    disabled: { type: Boolean, default: false },
-    label: { type: String, default: '選擇數量' },
-  },
-  emits: ['update:modelValue'],
-  methods: {
-    set(value) {
-      const n = Number.isFinite(value) ? Math.round(value) : this.min
-      const clamped = Math.min(this.max, Math.max(this.min, n))
-      if (clamped !== this.modelValue) {
-        this.$emit('update:modelValue', clamped)
-      } else {
-        // 輸入不合法時把輸入框還原成目前的數量
-        this.$forceUpdate()
-      }
-    },
-  },
+const props = defineProps({
+  modelValue: { type: Number, default: 1 },
+  min: { type: Number, default: 1 },
+  max: { type: Number, default: 99 },
+  disabled: { type: Boolean, default: false },
+  label: { type: String, default: '選擇數量' },
+})
+const emit = defineEmits(['update:modelValue'])
+
+function set(value) {
+  const n = Number.isFinite(value) ? Math.round(value) : props.min
+  const clamped = Math.min(props.max, Math.max(props.min, n))
+  if (clamped === props.modelValue) return false
+  emit('update:modelValue', clamped)
+  return true
+}
+
+function onChange(event) {
+  // 輸入不合法時把輸入框還原成目前的數量
+  if (!set(Number(event.target.value))) event.target.value = props.modelValue
 }
 </script>

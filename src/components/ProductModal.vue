@@ -255,80 +255,72 @@
   </div>
 </template>
 
-<script>
-import modalMixin from '@/mixins/modalMixin'
+<script setup>
+import { ref, useTemplateRef, watch } from 'vue'
+import axios from 'axios'
+import { useModal } from '@/composables/useModal'
 import { categories } from '@/methods/categories'
 import { adminUrl } from '@/methods/api'
 
-export default {
-  props: {
-    product: {
-      type: Object,
-      default() {
-        return {}
-      },
-    },
-    isNew: { type: Boolean, default: false },
-    saving: { type: Boolean, default: false },
-  },
-  emits: ['update-product'],
-  mixins: [modalMixin],
-  data() {
-    return {
-      modal: {},
-      tempProduct: { imagesUrl: [] },
-      categories,
-      uploading: false,
-      uploadError: '',
+const props = defineProps({
+  product: { type: Object, default: () => ({}) },
+  isNew: { type: Boolean, default: false },
+  saving: { type: Boolean, default: false },
+})
+const emit = defineEmits(['update-product'])
+
+const { showModal, hideModal } = useModal()
+defineExpose({ showModal, hideModal })
+
+const fileInput = useTemplateRef('fileInput')
+const tempProduct = ref({ imagesUrl: [] })
+const uploading = ref(false)
+const uploadError = ref('')
+
+// 父層換了要編輯的產品，就複製一份到表單
+watch(
+  () => props.product,
+  (product) => {
+    tempProduct.value = {
+      is_enabled: 0,
+      ...product,
+      imagesUrl: Array.isArray(product.imagesUrl) ? [...product.imagesUrl] : [],
     }
+    uploadError.value = ''
+    if (fileInput.value) fileInput.value.value = ''
   },
-  watch: {
-    // 父層換了要編輯的產品，就複製一份到表單
-    product() {
-      this.tempProduct = {
-        is_enabled: 0,
-        ...this.product,
-        imagesUrl: Array.isArray(this.product.imagesUrl)
-          ? [...this.product.imagesUrl]
-          : [],
+)
+
+function submit() {
+  // 去掉空白的多圖欄位
+  emit('update-product', {
+    ...tempProduct.value,
+    imagesUrl: tempProduct.value.imagesUrl.filter(Boolean),
+  })
+}
+
+function uploadFile() {
+  const uploadedFile = fileInput.value.files[0]
+  if (!uploadedFile) return
+  const formData = new FormData()
+  formData.append('file-to-upload', uploadedFile)
+  uploading.value = true
+  uploadError.value = ''
+  axios
+    .post(adminUrl('upload'), formData)
+    .then((res) => {
+      if (res.data.success) {
+        tempProduct.value.imageUrl = res.data.imageUrl
+      } else {
+        uploadError.value = res.data.message?.message || '上傳失敗'
       }
-      this.uploadError = ''
-      if (this.$refs.fileInput) this.$refs.fileInput.value = ''
-    },
-  },
-  methods: {
-    submit() {
-      // 去掉空白的多圖欄位
-      const data = {
-        ...this.tempProduct,
-        imagesUrl: this.tempProduct.imagesUrl.filter(Boolean),
-      }
-      this.$emit('update-product', data)
-    },
-    uploadFile() {
-      const uploadedFile = this.$refs.fileInput.files[0]
-      if (!uploadedFile) return
-      const formData = new FormData()
-      formData.append('file-to-upload', uploadedFile)
-      this.uploading = true
-      this.uploadError = ''
-      this.$http
-        .post(adminUrl('upload'), formData)
-        .then((res) => {
-          if (res.data.success) {
-            this.tempProduct.imageUrl = res.data.imageUrl
-          } else {
-            this.uploadError = res.data.message?.message || '上傳失敗'
-          }
-        })
-        .catch(() => {
-          this.uploadError = '上傳失敗，請確認檔案大小與格式'
-        })
-        .finally(() => {
-          this.uploading = false
-        })
-    },
-  },
+    })
+    .catch(() => {
+      uploadError.value = '上傳失敗，請確認檔案大小與格式'
+    })
+    .finally(() => {
+      uploading.value = false
+    })
 }
 </script>
 

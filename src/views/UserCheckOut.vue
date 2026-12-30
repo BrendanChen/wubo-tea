@@ -135,64 +135,59 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref } from 'vue'
+import { useRoute } from 'vue-router'
+import axios from 'axios'
 import { getProductImage } from '@/methods/productImage'
 import CheckoutSteps from '@/components/shop/CheckoutSteps.vue'
 import { apiUrl } from '@/methods/api'
 
-export default {
-  components: { CheckoutSteps },
-  data() {
-    return {
-      order: { user: {}, products: {} },
-      orderId: '',
-      status: 'loading',
-      paying: false,
-      payError: '',
-    }
-  },
-  created() {
-    this.orderId = this.$route.params.orderId
-    this.getOrder()
-  },
-  methods: {
-    getProductImage,
-    getOrder() {
-      return this.$http
-        .get(apiUrl(`order/${this.orderId}`))
-        .then((res) => {
-          if (!res.data.success || !res.data.order) throw new Error('not found')
-          this.order = res.data.order
-          this.status = 'done'
-        })
-        .catch(() => {
-          this.status = 'error'
-        })
-    },
-    payOrder() {
-      this.paying = true
-      this.payError = ''
-      this.$http
-        .post(apiUrl(`pay/${this.orderId}`))
-        .then((res) => {
-          if (!res.data.success) throw new Error('api')
-          return this.getOrder()
-        })
-        .catch(() => {
-          this.payError = '付款失敗，請稍後再試'
-        })
-        .finally(() => {
-          this.paying = false
-        })
-    },
-    formatDate(unix) {
-      return new Date(unix * 1000).toLocaleString('zh-TW', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      })
-    },
-  },
+const { orderId } = useRoute().params
+
+const order = ref({ user: {}, products: {} })
+const status = ref('loading')
+const paying = ref(false)
+const payError = ref('')
+
+function getOrder() {
+  return axios
+    .get(apiUrl(`order/${orderId}`))
+    .then((res) => {
+      if (!res.data.success || !res.data.order) throw new Error('not found')
+      order.value = res.data.order
+      status.value = 'done'
+    })
+    .catch(() => {
+      status.value = 'error'
+    })
 }
+
+function payOrder() {
+  paying.value = true
+  payError.value = ''
+  axios
+    .post(apiUrl(`pay/${orderId}`))
+    .then((res) => {
+      if (!res.data.success) throw new Error('api')
+      return getOrder()
+    })
+    .catch(() => {
+      payError.value = '付款失敗，請稍後再試'
+    })
+    .finally(() => {
+      paying.value = false
+    })
+}
+
+function formatDate(unix) {
+  return new Date(unix * 1000).toLocaleString('zh-TW', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+}
+
+getOrder()
 </script>
 
 <style scoped lang="scss">

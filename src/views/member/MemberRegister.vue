@@ -98,37 +98,34 @@
   </div>
 </template>
 
-<script>
-import memberAuth, { IS_DEMO } from '@/methods/memberAuth'
+<script setup>
+import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { IS_DEMO as isDemo } from '@/methods/memberAuth'
+import { useMemberStore } from '@/stores/member'
+import { useToastStore } from '@/stores/toast'
 
-export default {
-  inject: ['emitter'],
-  data() {
-    return {
-      isDemo: IS_DEMO,
-      form: { name: '', email: '', password: '', confirm: '' },
-      loading: false,
-      error: '',
-    }
-  },
-  methods: {
-    async submit() {
-      this.loading = true
-      this.error = ''
-      try {
-        const member = await memberAuth.register(this.form)
-        this.$router.replace(this.$route.query.redirect || '/member')
-        this.emitter.emit('push-message', {
-          style: 'success',
-          title: `註冊成功，歡迎 ${member.name}`,
-        })
-      } catch (e) {
-        this.error = e.message
-      } finally {
-        this.loading = false
-      }
-    },
-  },
+const route = useRoute()
+const router = useRouter()
+const memberStore = useMemberStore()
+const toast = useToastStore()
+
+const form = ref({ name: '', email: '', password: '', confirm: '' })
+const loading = ref(false)
+const error = ref('')
+
+async function submit() {
+  loading.value = true
+  error.value = ''
+  try {
+    const member = await memberStore.register(form.value)
+    router.replace(route.query.redirect || '/member')
+    toast.push({ style: 'success', title: `註冊成功，歡迎 ${member.name}` })
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    loading.value = false
+  }
 }
 </script>
 

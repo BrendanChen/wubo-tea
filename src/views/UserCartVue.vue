@@ -175,153 +175,142 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref, watch } from 'vue'
+import axios from 'axios'
 import { getProductImage } from '@/methods/productImage'
 import QtyStepper from '@/components/shop/QtyStepper.vue'
 import CheckoutSteps from '@/components/shop/CheckoutSteps.vue'
-import cartHelper from '@/methods/cartHelper'
-import emitter from '@/methods/emitter'
 import { apiUrl } from '@/methods/api'
+import { useCartStore } from '@/stores/cart'
+import { useToastStore } from '@/stores/toast'
 
 // 更新期間會鎖住按鈕，連線卡住時最多等 10 秒
 const options = { timeout: 10000 }
 
-export default {
-  components: { QtyStepper, CheckoutSteps },
-  data() {
-    return {
-      carts: [],
-      total: 0,
-      finalTotal: 0,
-      status: 'loading', // loading | done | error
-      busyId: '',
-      couponCode: '',
-      couponLoading: false,
-      couponMessage: '',
-      couponOk: false,
-    }
-  },
-  computed: {
-    // 數量、刪除、優惠券一次只處理一項
-    updating() {
-      return this.busyId !== '' || this.couponLoading
-    },
-    hasDiscount() {
-      return Math.round(this.finalTotal) < Math.round(this.total)
-    },
-  },
-  created() {
-    this.cartRequest = 0
-    this.getCart()
-  },
-  mounted() {
-    // 停在這頁時，茶茶或 WebMCP 工具加入的商品也要顯示
-    emitter.on('cartUpdated', this.refreshCart)
-  },
-  beforeUnmount() {
-    emitter.off('cartUpdated', this.refreshCart)
-  },
-  methods: {
-    getProductImage,
-    refreshCart() {
-      return this.getCart(true)
-    },
-    getCart(silent = false) {
-      if (!silent) this.status = 'loading'
-      const since = cartHelper.getVersion()
-      const request = ++this.cartRequest
-      return this.$http
-        .get(apiUrl('cart'), options)
-        .then((res) => {
-          // 只採用最新一次查詢，避免較晚回來的舊結果蓋掉畫面
-          if (request !== this.cartRequest) return
-          if (!res.data.success) throw new Error('api')
-          this.carts = res.data.data.carts
-          this.total = res.data.data.total
-          this.finalTotal = res.data.data.final_total ?? res.data.data.total
-          this.status = 'done'
+const cart = useCartStore()
+const toast = useToastStore()
 
-          // 本機紀錄以伺服器為準，紅點與「已在購物車」才會正確
-          cartHelper.syncCartItems(this.carts, since)
-        })
-        .catch(() => {
-          if (request !== this.cartRequest) return
-          if (!silent || this.status === 'loading') this.status = 'error'
-        })
-    },
-    updateCart(item, qty) {
-      this.busyId = item.id
-      this.$http
-        .put(
-          apiUrl(`cart/${item.id}`),
-          { data: { product_id: item.product_id, qty } },
-          options,
-        )
-        .then((res) => {
-          if (!res.data.success) throw new Error('api')
-          return this.getCart(true)
-        })
-        .catch(() => {
-          emitter.emit('push-message', {
-            style: 'danger',
-            title: '更新數量失敗',
-            content: '請確認購物車的內容',
-          })
-          // 逾時不代表沒寫入，重新讀取實際的數量
-          return this.getCart(true)
-        })
-        .finally(() => {
-          this.busyId = ''
-        })
-    },
-    delCartItem(item) {
-      this.busyId = item.id
-      this.$http
-        .delete(apiUrl(`cart/${item.id}`), options)
-        .then((res) => {
-          if (!res.data.success) throw new Error('api')
-          // 本機紀錄的是「商品 id」，不是購物車項目 id
-          cartHelper.removeCartItem(item.product_id)
-          emitter.emit('push-message', {
-            style: 'success',
-            title: '已從購物車移除',
-          })
-          return this.getCart(true)
-        })
-        .catch(() => {
-          emitter.emit('push-message', {
-            style: 'danger',
-            title: '刪除失敗',
-            content: '請確認購物車的內容',
-          })
-          return this.getCart(true)
-        })
-        .finally(() => {
-          this.busyId = ''
-        })
-    },
-    applyCoupon() {
-      this.couponLoading = true
-      this.couponMessage = ''
-      this.$http
-        .post(apiUrl('coupon'), { data: { code: this.couponCode } }, options)
-        .then((res) => {
-          this.couponOk = res.data.success
-          this.couponMessage = res.data.success
-            ? '已套用優惠券'
-            : res.data.message || '優惠碼無效'
-          if (res.data.success) return this.getCart(true)
-        })
-        .catch(() => {
-          this.couponOk = false
-          this.couponMessage = '套用失敗，請稍後再試'
-        })
-        .finally(() => {
-          this.couponLoading = false
-        })
-    },
-  },
+const carts = ref([])
+const total = ref(0)
+const finalTotal = ref(0)
+const status = ref('loading') // loading | done | error
+const busyId = ref('')
+const couponCode = ref('')
+const couponLoading = ref(false)
+const couponMessage = ref('')
+const couponOk = ref(false)
+let cartRequest = 0
+
+// 數量、刪除、優惠券一次只處理一項
+const updating = computed(() => busyId.value !== '' || couponLoading.value)
+const hasDiscount = computed(
+  () => Math.round(finalTotal.value) < Math.round(total.value),
+)
+
+function getCart(silent = false) {
+  if (!silent) status.value = 'loading'
+  const since = cart.getVersion()
+  const request = ++cartRequest
+  return axios
+    .get(apiUrl('cart'), options)
+    .then((res) => {
+      // 只採用最新一次查詢，避免較晚回來的舊結果蓋掉畫面
+      if (request !== cartRequest) return
+      if (!res.data.success) throw new Error('api')
+      carts.value = res.data.data.carts
+      total.value = res.data.data.total
+      finalTotal.value = res.data.data.final_total ?? res.data.data.total
+      status.value = 'done'
+
+      // 本機紀錄以伺服器為準，紅點與「已在購物車」才會正確
+      cart.sync(carts.value, since)
+    })
+    .catch(() => {
+      if (request !== cartRequest) return
+      if (!silent || status.value === 'loading') status.value = 'error'
+    })
 }
+
+function updateCart(item, qty) {
+  busyId.value = item.id
+  axios
+    .put(
+      apiUrl(`cart/${item.id}`),
+      { data: { product_id: item.product_id, qty } },
+      options,
+    )
+    .then((res) => {
+      if (!res.data.success) throw new Error('api')
+      return getCart(true)
+    })
+    .catch(() => {
+      toast.push({
+        style: 'danger',
+        title: '更新數量失敗',
+        content: '請確認購物車的內容',
+      })
+      // 逾時不代表沒寫入，重新讀取實際的數量
+      return getCart(true)
+    })
+    .finally(() => {
+      busyId.value = ''
+    })
+}
+
+function delCartItem(item) {
+  busyId.value = item.id
+  axios
+    .delete(apiUrl(`cart/${item.id}`), options)
+    .then((res) => {
+      if (!res.data.success) throw new Error('api')
+      // 本機紀錄的是「商品 id」，不是購物車項目 id
+      cart.remove(item.product_id)
+      toast.push({ style: 'success', title: '已從購物車移除' })
+      return getCart(true)
+    })
+    .catch(() => {
+      toast.push({
+        style: 'danger',
+        title: '刪除失敗',
+        content: '請確認購物車的內容',
+      })
+      return getCart(true)
+    })
+    .finally(() => {
+      busyId.value = ''
+    })
+}
+
+function applyCoupon() {
+  couponLoading.value = true
+  couponMessage.value = ''
+  axios
+    .post(apiUrl('coupon'), { data: { code: couponCode.value } }, options)
+    .then((res) => {
+      couponOk.value = res.data.success
+      couponMessage.value = res.data.success
+        ? '已套用優惠券'
+        : res.data.message || '優惠碼無效'
+      if (res.data.success) return getCart(true)
+    })
+    .catch(() => {
+      couponOk.value = false
+      couponMessage.value = '套用失敗，請稍後再試'
+    })
+    .finally(() => {
+      couponLoading.value = false
+    })
+}
+
+getCart()
+
+// 停在這頁時，茶茶或 WebMCP 工具加入的商品也要顯示
+watch(
+  () => cart.addedCount,
+  () => getCart(true),
+  { flush: 'sync' },
+)
 </script>
 
 <style scoped lang="scss">

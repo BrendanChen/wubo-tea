@@ -113,30 +113,23 @@
   </div>
 </template>
 
-<script>
-import modalMixin from '@/mixins/modalMixin'
+<script setup>
+import { computed } from 'vue'
+import { useModal } from '@/composables/useModal'
 
-export default {
-  name: 'OrderModal',
-  mixins: [modalMixin],
-  props: {
-    order: { type: Object, default: () => ({}) },
-    saving: { type: Boolean, default: false },
-  },
-  emits: ['toggle-paid'],
-  data() {
-    return { modal: {} }
-  },
-  computed: {
-    user() {
-      return this.order.user || {}
-    },
-  },
-  methods: {
-    formatDate(unix) {
-      return unix ? new Date(unix * 1000).toLocaleString('zh-TW') : ''
-    },
-  },
+const props = defineProps({
+  order: { type: Object, default: () => ({}) },
+  saving: { type: Boolean, default: false },
+})
+defineEmits(['toggle-paid'])
+
+const { showModal, hideModal } = useModal()
+defineExpose({ showModal, hideModal })
+
+const user = computed(() => props.order.user || {})
+
+function formatDate(unix) {
+  return unix ? new Date(unix * 1000).toLocaleString('zh-TW') : ''
 }
 </script>
 

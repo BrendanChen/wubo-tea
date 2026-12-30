@@ -369,627 +369,657 @@
   </div>
 </template>
 
-<script>
-import { markRaw } from 'vue'
+<script setup>
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import axios from 'axios'
 import { apiUrl, chatUrl } from '@/methods/api'
+import { currency } from '@/methods/filters'
 import { searchProducts } from '@/methods/searchProducts'
+import { useCartStore } from '@/stores/cart'
 import TeaPartsLab from './TeaPartsLab.vue'
 import TeaEventStream from './TeaEventStream.vue'
 import TeaCartConfirm from './TeaCartConfirm.vue'
-import { addConfirmedItem } from '@/methods/cartActions'
 
-export default {
-  components: { TeaPartsLab, TeaCartConfirm, TeaEventStream },
-  data() {
-    return {
-      localChat: process.env.VUE_APP_LOCAL_CHAT === 'true',
-      choosing: false,
-      intent: '',
-      compared: false,
-      cartDestination: '',
-      developer: false,
-      mode: '連線中',
-      shopProposal: null,
-      latestSearchId: null,
-      lab: false,
-      streaming: true,
-      lecture: true,
-      eventsOpen: false,
-      requests: [],
-      results: [],
-      historyStart: 0,
-      demoCart: [],
-      open: false,
-      draft: '',
-      messages: [],
-      pendingChat: null,
-      sequence: 0,
-      busy: false,
-      failed: '',
-    }
-  },
-  computed: {
-    greeting() {
-      const hour = new Date().getHours()
-      return hour < 11 ? '早安' : hour < 18 ? '午安' : '晚安'
+const route = useRoute()
+const router = useRouter()
+const cart = useCartStore()
+
+const launcherEl = useTemplateRef('launcher')
+const logEl = useTemplateRef('log')
+const inputEl = useTemplateRef('input')
+const practiceSummaryEl = useTemplateRef('practiceSummary')
+
+const localChat = process.env.VUE_APP_LOCAL_CHAT === 'true'
+const choosing = ref(false)
+const intent = ref('')
+const compared = ref(false)
+const cartDestination = ref('')
+const developer = ref(false)
+const mode = ref('連線中')
+const shopProposal = ref(null)
+const latestSearchId = ref(null)
+const lab = ref(false)
+const streaming = ref(true)
+const lecture = ref(true)
+const eventsOpen = ref(false)
+const requests = ref([])
+const results = ref([])
+const historyStart = ref(0)
+const demoCart = ref([])
+const open = ref(false)
+const draft = ref('')
+const messages = ref([])
+const pendingChat = shallowRef(null)
+let sequence = 0
+const busy = ref(false)
+const failed = ref('')
+
+const greeting = computed(() => {
+  const hour = new Date().getHours()
+  return hour < 11 ? '早安' : hour < 18 ? '午安' : '晚安'
+})
+
+const starters = computed(() => {
+  return [
+    { label: '送禮推薦', icon: 'gift', query: '推薦 1500 元以內的茶禮盒' },
+    { label: '自己喝', icon: 'cup-hot', query: '推薦自己喝的紅茶' },
+    {
+      label: '新手入門',
+      icon: 'flower1',
+      query: '推薦新手入門的 800 元以內茶禮盒',
     },
-    starters() {
-      return [
-        { label: '送禮推薦', icon: 'gift', query: '推薦 1500 元以內的茶禮盒' },
-        { label: '自己喝', icon: 'cup-hot', query: '推薦自己喝的紅茶' },
-        {
-          label: '新手入門',
-          icon: 'flower1',
-          query: '推薦新手入門的 800 元以內茶禮盒',
-        },
-        { label: '冷泡茶', icon: 'snow', query: '想找冷泡茶' },
-      ]
-    },
-    followUps() {
-      const cold = [
-        { label: '冷泡紅茶', query: '冷泡紅茶' },
-        { label: '冷泡綠茶', query: '冷泡綠茶' },
-      ]
-      const options = {
-        personal: [
-          {
-            label: '清爽茶香',
-            tip: '想喝清爽一點，可以先看看綠茶，挑選標有清香或花香的茶款。',
-            toNext: 'green',
-          },
-          {
-            label: '濃郁茶香',
-            tip: '喜歡濃郁茶香，可以從紅茶開始，看看有炭焙或蜜香描述的茶款。',
-            toNext: 'black',
-          },
-          { label: '適合冷泡', query: '想找冷泡茶' },
-        ],
-        gift: [
-          { label: '送長輩', query: '推薦送長輩的茶禮盒' },
-          { label: '送朋友', query: '推薦送朋友的茶禮盒' },
-          { label: '預算 800 元內', query: '推薦 800 元以內的茶禮盒' },
-        ],
-        beginner: [
-          {
-            label: '容易沖泡',
-            tip: '想省去秤茶葉的步驟，可以先選茶包，按包裝上的水量和時間沖泡。',
-            toNext: 'bags',
-          },
-          { label: '預算 500 元內', query: '推薦 500 元以內的茶禮盒' },
-        ],
-        green: [{ label: '逛綠茶', to: '/products?category=green' }],
-        black: [{ label: '逛紅茶', to: '/products?category=black' }],
-        bags: [{ label: '查看茶包', to: '/products?q=茶包' }],
-        cold,
-      }
-      return options[this.intent] || []
-    },
-    showEvents() {
-      return this.developer && this.streaming && !this.lab && this.eventsOpen
-    },
-    suggestion() {
-      if (this.localChat) return '推薦 800 元以內的茶禮盒'
-      return this.$route.params.id ? '這款茶適合冷泡嗎？' : '想挑千元內的茶禮盒'
-    },
-  },
-  watch: {
-    open(value) {
-      if (!value) this.lab = false
-    },
-    '$route.path'() {
-      if (window.matchMedia('(max-width: 991.98px)').matches) this.open = false
-    },
-  },
-  mounted() {
-    window.addEventListener('keydown', this.onEscape)
-  },
-  beforeUnmount() {
-    window.removeEventListener('keydown', this.onEscape)
-  },
-  methods: {
-    recordRequest() {
-      const start = performance.now()
-      this.requests.push({
-        events: [],
-        first: null,
-        finish: null,
-        failed: false,
-      })
-      const trace = this.requests.at(-1)
-      return {
-        event(chunk) {
-          const ms = Math.round(performance.now() - start)
-          if (chunk.type === 'text-delta' && trace.first === null)
-            trace.first = ms
-          if (chunk.type === 'finish') trace.finish = ms
-          if (['error', 'abort'].includes(chunk.type)) trace.failed = true
-          const json = JSON.stringify(
-            chunk,
-            (key, value) =>
-              ['approvalId', 'navigationId', 'executionId'].includes(key)
-                ? '（已隱藏）'
-                : value,
-            2,
-          )
-          trace.events.push({ ms, type: chunk.type, json })
-        },
-        fail() {
-          trace.failed = true
-        },
-      }
-    },
-    fillExample(example) {
-      this.draft = example
-      this.$refs.input.focus()
-    },
-    onEscape(event) {
-      if (this.open && event.key === 'Escape') this.close()
-    },
-    toggleMode() {
-      this.developer = !this.developer
-      this.lab = false
-      this.eventsOpen = false
-      if (!this.developer) this.streaming = true
-      this.scrollDown()
-    },
-    demoItem(item) {
-      return /^P[0-9]{3}$/.test(item.id)
-    },
-    productPath(item) {
-      return (
-        (this.demoItem(item) ? '/tea-demo/' : '/product/') +
-        encodeURIComponent(item.id)
-      )
-    },
-    propose(item, n) {
-      if (this.demoItem(item))
-        return this.send('把第' + (n + 1) + '款加入購物車')
-      this.shopProposal = item
-      this.scrollDown()
-    },
-    say(text) {
-      this.messages.push({
-        role: 'assistant',
-        id: 'note-' + ++this.sequence,
-        parts: [{ type: 'text', state: 'done', text }],
-      })
-      this.scrollDown()
-    },
-    restartSelection() {
-      this.choosing = true
-      this.cartDestination = ''
-      this.intent = ''
-      this.results = []
-      this.latestSearchId = null
-      this.historyStart = this.messages.length
-      this.scrollDown()
-    },
-    showPracticeCart() {
-      const summary = this.$refs.practiceSummary
-      if (!summary) return
-      summary.parentElement.open = true
-      summary.focus()
-      summary.scrollIntoView({ block: 'nearest' })
-    },
-    chooseFollowUp(choice) {
-      if (choice.query) return this.send(choice.query, true)
-      this.intent = choice.toNext
-      this.messages.push({
-        id: 'user-' + ++this.sequence,
-        role: 'user',
-        parts: [{ type: 'text', text: choice.label }],
-      })
-      this.say(choice.tip)
-    },
-    compare() {
-      this.compared = true
-      const sorted = [...this.results].sort((a, b) => a.price - b.price)
-      this.say(
-        '價格由低到高：\n' +
-          sorted
-            .map(
-              (item) =>
-                item.title + '　NT$ ' + this.$filters.currency(item.price),
-            )
-            .join('\n') +
-          '\n最高與最低相差 NT$ ' +
-          this.$filters.currency(sorted.at(-1).price - sorted[0].price) +
-          '。',
-      )
-    },
-    cartNotice(item, status) {
-      return {
-        added: '已將「' + item.title + '」× 1 加入購物車。',
-        duplicate: '商品已在購物車中，請到購物車調整數量。',
-        changed: '商品資料有變動，請重新搜尋並確認。',
-        unavailable: '無法核對商品，沒有加入購物車。',
-        unknown: '無法確認加購結果，請先查看購物車。',
-      }[status]
-    },
-    async confirmShop(approved) {
-      if (this.busy || !this.shopProposal) return
-      const item = this.shopProposal
-      this.shopProposal = null
-      if (!approved) return this.say('已取消，沒有加入購物車。')
-      this.busy = true
-      try {
-        const status = await addConfirmedItem(item)
-        if (status === 'added') this.cartDestination = 'shop'
-        this.say(this.cartNotice(item, status))
-      } finally {
-        this.busy = false
-      }
-    },
-    show() {
-      if (this.localChat)
-        this.$http
-          .get(chatUrl + '/mode')
-          .then(({ data }) => {
-            this.mode = data.mode
-          })
-          .catch(() => {
-            this.mode = '未連線'
-          })
-      this.open = true
-      this.$nextTick(() => this.$refs.input.focus())
-      this.scrollDown()
-    },
-    close() {
-      this.open = false
-      this.$nextTick(() => this.$refs.launcher.focus())
-    },
-    scrollDown() {
-      this.$nextTick(() => {
-        const log = this.$refs.log
-        if (log) log.scrollTop = log.scrollHeight
-      })
-    },
-    send(value, followUp = false) {
-      const question = value.trim()
-      if (!question || this.busy || this.failed || this.shopProposal) return
-      this.choosing = false
-      this.compared = false
-      this.cartDestination = ''
-      if (/冷泡/.test(question))
-        this.intent = /紅茶|綠茶/.test(question) ? '' : 'cold'
-      else if (/新手|入門/.test(question)) this.intent = 'beginner'
-      else if (/自己喝|自用/.test(question)) this.intent = 'personal'
-      else if (followUp || /送長輩|送朋友/.test(question)) this.intent = ''
-      else if (/送禮|禮盒/.test(question)) this.intent = 'gift'
-      else if (!/打開|開啟|加入購物車/.test(question)) this.intent = ''
-      this.messages.push({
-        id: 'user-' + ++this.sequence,
-        role: 'user',
-        parts: [{ type: 'text', text: question }],
-      })
-      this.draft = ''
-      this.reply(question)
-    },
-    async reply(question) {
-      if (this.busy) return
-      this.busy = true
-      if (this.pendingChat) {
-        const message = this.messages.at(-2)
-        const part = message.parts.find((p) => p.state === 'approval-requested')
-        if (part) await this.resolveCart(message, part, false)
-      }
-      this.failed = ''
-      this.scrollDown()
-      try {
-        if (this.localChat && this.streaming) {
-          await this.streamReply(question)
-          return
-        }
-        const start = performance.now()
-        const answer = await this.askTea(question)
-        this.results = answer.products || []
-        this.historyStart = this.messages.length + 1
-        const parts = []
-        if (answer.products?.length)
-          parts.push({
-            type: 'tool-searchProducts',
-            toolCallId: 'json-' + this.sequence,
-            state: 'output-available',
-            input: {},
-            output: { products: answer.products },
-          })
-        parts.push({ type: 'text', text: answer.text, state: 'done' })
-        const times = this.localChat
-          ? ['JSON 完成 ' + Math.round(performance.now() - start) + ' ms']
-          : undefined
-        this.messages.push({
-          id: 'assistant-' + this.sequence,
-          role: 'assistant',
-          parts,
-          metadata: { times },
-        })
-      } catch {
-        this.failed = question
-      } finally {
-        this.busy = false
-        this.scrollDown()
-      }
-    },
-    inspectParts(parts) {
-      return JSON.stringify(
-        parts,
+    { label: '冷泡茶', icon: 'snow', query: '想找冷泡茶' },
+  ]
+})
+
+const followUps = computed(() => {
+  const cold = [
+    { label: '冷泡紅茶', query: '冷泡紅茶' },
+    { label: '冷泡綠茶', query: '冷泡綠茶' },
+  ]
+  const options = {
+    personal: [
+      {
+        label: '清爽茶香',
+        tip: '想喝清爽一點，可以先看看綠茶，挑選標有清香或花香的茶款。',
+        toNext: 'green',
+      },
+      {
+        label: '濃郁茶香',
+        tip: '喜歡濃郁茶香，可以從紅茶開始，看看有炭焙或蜜香描述的茶款。',
+        toNext: 'black',
+      },
+      { label: '適合冷泡', query: '想找冷泡茶' },
+    ],
+    gift: [
+      { label: '送長輩', query: '推薦送長輩的茶禮盒' },
+      { label: '送朋友', query: '推薦送朋友的茶禮盒' },
+      { label: '預算 800 元內', query: '推薦 800 元以內的茶禮盒' },
+    ],
+    beginner: [
+      {
+        label: '容易沖泡',
+        tip: '想省去秤茶葉的步驟，可以先選茶包，按包裝上的水量和時間沖泡。',
+        toNext: 'bags',
+      },
+      { label: '預算 500 元內', query: '推薦 500 元以內的茶禮盒' },
+    ],
+    green: [{ label: '逛綠茶', to: '/products?category=green' }],
+    black: [{ label: '逛紅茶', to: '/products?category=black' }],
+    bags: [{ label: '查看茶包', to: '/products?q=茶包' }],
+    cold,
+  }
+  return options[intent.value] || []
+})
+
+const showEvents = computed(() => {
+  return developer.value && streaming.value && !lab.value && eventsOpen.value
+})
+
+const suggestion = computed(() => {
+  if (localChat) return '推薦 800 元以內的茶禮盒'
+  return route.params.id ? '這款茶適合冷泡嗎？' : '想挑千元內的茶禮盒'
+})
+
+function recordRequest() {
+  const start = performance.now()
+  requests.value.push({
+    events: [],
+    first: null,
+    finish: null,
+    failed: false,
+  })
+  const trace = requests.value.at(-1)
+  return {
+    event(chunk) {
+      const ms = Math.round(performance.now() - start)
+      if (chunk.type === 'text-delta' && trace.first === null) trace.first = ms
+      if (chunk.type === 'finish') trace.finish = ms
+      if (['error', 'abort'].includes(chunk.type)) trace.failed = true
+      const json = JSON.stringify(
+        chunk,
         (key, value) =>
-          key === 'approval' ? { ...value, id: '（已隱藏）' } : value,
+          ['approvalId', 'navigationId', 'executionId'].includes(key)
+            ? '（已隱藏）'
+            : value,
         2,
       )
+      trace.events.push({ ms, type: chunk.type, json })
     },
-    async decideCart(message, part, approved) {
-      if (this.busy) return
-      this.busy = true
-      try {
-        await this.resolveCart(message, part, approved)
-      } finally {
-        this.busy = false
-        this.scrollDown()
-      }
+    fail() {
+      trace.failed = true
     },
-    async resolveCart(message, part, approved) {
-      const chat = this.pendingChat
-      if (!chat || chat.lastMessage.id !== message.id) return
-      const item = this.cartItem(message, part)
-      if (approved && !item) return
-      this.pendingChat = null
-      const metadata = message.metadata
-      try {
-        await chat.addToolApprovalResponse({ id: part.approval.id, approved })
-        await chat.sendMessage()
-        if (chat.error) throw chat.error
-        if (metadata.context?.destination === 'shop') {
-          if (!approved) return
-          const grant = chat.lastMessage.metadata?.grant
-          if (
-            !grant?.executionId ||
-            grant.toolCallId !== part.toolCallId ||
-            !this.sameCartItem(item, grant.item)
-          )
-            throw new Error('cart')
-          const status = await addConfirmedItem(item)
-          if (['added', 'duplicate', 'unknown'].includes(status))
-            this.cartDestination = 'shop'
-          // 回報中斷時保留商城結果，絕不重送寫入。
-          try {
-            await chat.sendMessage(undefined, { body: { status } })
-            if (
-              chat.error ||
-              !chat.lastMessage.parts.some((p) => p.type === 'text' && p.text)
-            )
-              throw new Error('cart-report')
-          } catch {
-            this.messages.find((m) => m.id === message.id).metadata.notice =
-              this.cartNotice(item, status)
-          }
-          return
-        }
-        const result = chat.lastMessage.parts.find(
-          (p) => p.toolCallId === part.toolCallId,
-        )
-        if (result?.state === 'output-available') {
-          if (!approved || result.output?.id !== item.id)
-            throw new Error('cart')
-          this.cartDestination = 'demo'
-          if (this.demoCart.some((p) => p.id === item.id)) {
-            metadata.notice = '商品已在練習購物車中，未重複加入。'
-          } else {
-            this.demoCart.push(result.output)
-            metadata.notice = '練習購物車共 ' + this.demoCart.length + ' 件。'
-          }
-        }
-      } catch {
-        const current = this.messages.find((m) => m.id === message.id)
-        if (current)
-          current.metadata.notice = '確認失效或連線失敗，請重新提出要求。'
-      }
-    },
-    productAt(match) {
-      const order = match?.[1] || ''
-      const position =
-        Number(order) ||
-        '零一二三四五六七八九'.indexOf(order.replace('兩', '二'))
-      return this.results[position - 1]
-    },
-    sameCartItem(item, snapshot) {
-      return (
-        snapshot?.qty === 1 &&
-        snapshot.id === item.id &&
-        snapshot.title === item.title &&
-        snapshot.price === item.price
-      )
-    },
-    cartItem(message, part) {
-      const question = message.metadata.question
-      const item = this.productAt(
-        question
-          .replace(/\s/g, '')
-          .match(
-            /^(?:請)?(?:幫我)?(?:把|將)?第([一二兩三四五六七八九]|[0-9]+)(?:款|個|件)(?:商品)?加入購物車[。！!？?]?$/,
-          ),
-      )
-      if (!item || item.id !== part.input?.productId) return null
-      const context = message.metadata.context
-      if (
-        context?.destination === 'shop' &&
-        !this.sameCartItem(item, context.item)
-      )
-        return null
-      return item
-    },
-    async navigateTo(target, context, match) {
-      const item = this.productAt(match)
-      const prefix = context.destination === 'shop' ? '/product/' : '/tea-demo/'
-      if (!item || target !== prefix + encodeURIComponent(item.id))
-        return '商品不符'
-      try {
-        const path = this.$router.resolve(target).path
-        await this.$router.push(target)
-        if (this.$route.path === path) {
-          return
-        }
-      } catch {
-        // 路由載入失敗也要回報。
-      }
-
-      return '導頁失敗'
-    },
-    async streamReply(question) {
-      this.requests = []
-      const productIds = this.results.map((item) => item.id)
-      const history = this.messages
-        .slice(this.historyStart, -1)
-        .filter((m) => m.role === 'assistant' && m.metadata?.question)
-        .map((m) => ({
-          question: m.metadata.question.slice(0, 500),
-          answer: m.parts
-            .filter((p) => p.type === 'text')
-            .map((p) => p.text)
-            .join(' ')
-            .slice(0, 500),
-        }))
-        .filter((t) => t.answer)
-        .slice(-4)
-      const start = performance.now()
-      const index = this.messages.length
-      const match = question
-        .replace(/\s/g, '')
-        .match(
-          /^(?:請)?(?:幫我)?(?:打開|開啟)第([一二兩三四五六七八九]|[0-9]+)(?:款|個|件)(?:商品)?[。！!？?]?$/,
-        )
-      const { createTeaChat } = await import('@/methods/teaChat')
-      const metadata = { question, times: [] }
-      const mark = (label) =>
-        metadata.times.push(
-          label + ' ' + Math.round(performance.now() - start) + ' ms',
-        )
-      let first = true
-      let tool = true
-      const chat = createTeaChat({
-        api: chatUrl,
-        onRequest: () => this.recordRequest(),
-        lecture: this.lecture,
-        onError: () => {
-          const trace = this.requests.at(-1)
-          if (trace) trace.failed = true
-        },
-        request: { question, productIds, history },
-        navigate: (path, context) => this.navigateTo(path, context, match),
-        render: (reply) => {
-          if (reply.role !== 'assistant') return
-          if (reply.metadata?.usage) metadata.usage = reply.metadata.usage
-          const context = reply.metadata?.context
-          if (context && !metadata.context) {
-            const omitted = history.length - context.turns
-            metadata.context = {
-              ...context,
-              omitted,
-              history: history.slice(omitted),
-            }
-          }
-          if (first && reply.parts.some((p) => p.type === 'text' && p.text)) {
-            mark('首段')
-            first = false
-          }
-          if (tool && reply.parts.some((p) => p.state === 'output-available')) {
-            mark('工具')
-            tool = false
-          }
-          this.messages[index] = { ...reply, metadata }
-          this.scrollDown()
-        },
-      })
-      await chat.sendMessage({ text: question })
-      if (chat.error || !this.messages[index]) {
-        if (metadata.context?.navigationId) {
-          this.messages[index].metadata.notice =
-            '導頁流程中斷，未收到完整回覆。'
-          return
-        }
-        this.messages.splice(index, 1)
-        throw chat.error || new Error('incomplete stream')
-      }
-      const parts = chat.lastMessage.parts
-      const search = parts.find(
-        (p) =>
-          p.type === 'tool-searchProducts' && p.state === 'output-available',
-      )
-      if (search) {
-        this.latestSearchId = chat.lastMessage.id
-        this.results = search.output.products || []
-        this.historyStart = index
-      }
-      if (
-        parts.some(
-          (p) =>
-            p.type === 'tool-addToCart' && p.state === 'approval-requested',
-        )
-      )
-        this.pendingChat = markRaw(chat)
-      mark('完成')
-    },
-    async askTea(question) {
-      if (this.localChat) {
-        const { data } = await this.$http.post(
-          chatUrl,
-          { question },
-          { timeout: 10000 },
-        )
-        if (typeof data?.text !== 'string' || !Array.isArray(data.products)) {
-          throw new Error('chat')
-        }
-        return data
-      }
-      return this.localReply(question)
-    },
-    async localReply(question) {
-      if (!/禮盒|紅茶|冷泡/.test(question))
-        return { text: await this.mockReply(question) }
-      const cold = question.includes('冷泡')
-      const category = question.includes('禮盒')
-        ? 'gift'
-        : question.includes('紅茶')
-          ? 'black'
-          : question.includes('綠茶')
-            ? 'green'
-            : 'all'
-      const amount = question.match(/(\d+)\s*元?以?內/)
-      const maxPrice = amount
-        ? Number(amount[1])
-        : /千元以?內/.test(question)
-          ? 1000
-          : null
-      const { data } = await this.$http.get(apiUrl('products/all'), {
-        timeout: 10000,
-      })
-      if (!data.success || !Array.isArray(data.products)) throw new Error('api')
-      const products = searchProducts(
-        data.products.filter(
-          (p) =>
-            p?.title &&
-            (!cold || p.title.includes('冷泡')) &&
-            Number.isFinite(p.price) &&
-            p.price >= 0,
-        ),
-        { category, maxPrice, limit: 3 },
-      )
-      const text = products.length
-        ? '找到 ' + products.length + ' 款商品，點「查看」了解詳情。'
-        : '換個預算或茶種試試看。'
-      return { text, products }
-    },
-    async mockReply(question) {
-      await new Promise((resolve) => setTimeout(resolve, 600))
-      if (!navigator.onLine) throw new Error('offline')
-      if (question.includes('冷泡'))
-        return '可以先試試冷泡烏龍。你喜歡清爽的花香，還是濃一點的焙火香？'
-      if (question.includes('禮'))
-        return '送禮可以從口味挑起。對方平常喝紅茶還是烏龍茶？'
-      return '目前可以試著問我「想挑千元內的茶禮盒」。'
-    },
-  },
+  }
 }
+
+function fillExample(example) {
+  draft.value = example
+  inputEl.value.focus()
+}
+
+function onEscape(event) {
+  if (open.value && event.key === 'Escape') close()
+}
+
+function toggleMode() {
+  developer.value = !developer.value
+  lab.value = false
+  eventsOpen.value = false
+  if (!developer.value) streaming.value = true
+  scrollDown()
+}
+
+function demoItem(item) {
+  return /^P[0-9]{3}$/.test(item.id)
+}
+
+function productPath(item) {
+  return (
+    (demoItem(item) ? '/tea-demo/' : '/product/') + encodeURIComponent(item.id)
+  )
+}
+
+function propose(item, n) {
+  if (demoItem(item)) return send('把第' + (n + 1) + '款加入購物車')
+  shopProposal.value = item
+  scrollDown()
+}
+
+function say(text) {
+  messages.value.push({
+    role: 'assistant',
+    id: 'note-' + ++sequence,
+    parts: [{ type: 'text', state: 'done', text }],
+  })
+  scrollDown()
+}
+
+function restartSelection() {
+  choosing.value = true
+  cartDestination.value = ''
+  intent.value = ''
+  results.value = []
+  latestSearchId.value = null
+  historyStart.value = messages.value.length
+  scrollDown()
+}
+
+function showPracticeCart() {
+  const summary = practiceSummaryEl.value
+  if (!summary) return
+  summary.parentElement.open = true
+  summary.focus()
+  summary.scrollIntoView({ block: 'nearest' })
+}
+
+function chooseFollowUp(choice) {
+  if (choice.query) return send(choice.query, true)
+  intent.value = choice.toNext
+  messages.value.push({
+    id: 'user-' + ++sequence,
+    role: 'user',
+    parts: [{ type: 'text', text: choice.label }],
+  })
+  say(choice.tip)
+}
+
+function compare() {
+  compared.value = true
+  const sorted = [...results.value].sort((a, b) => a.price - b.price)
+  say(
+    '價格由低到高：\n' +
+      sorted
+        .map((item) => item.title + '　NT$ ' + currency(item.price))
+        .join('\n') +
+      '\n最高與最低相差 NT$ ' +
+      currency(sorted.at(-1).price - sorted[0].price) +
+      '。',
+  )
+}
+
+function cartNotice(item, status) {
+  return {
+    added: '已將「' + item.title + '」× 1 加入購物車。',
+    duplicate: '商品已在購物車中，請到購物車調整數量。',
+    changed: '商品資料有變動，請重新搜尋並確認。',
+    unavailable: '無法核對商品，沒有加入購物車。',
+    unknown: '無法確認加購結果，請先查看購物車。',
+  }[status]
+}
+
+async function confirmShop(approved) {
+  if (busy.value || !shopProposal.value) return
+  const item = shopProposal.value
+  shopProposal.value = null
+  if (!approved) return say('已取消，沒有加入購物車。')
+  busy.value = true
+  try {
+    const status = await cart.addConfirmedItem(item)
+    if (status === 'added') cartDestination.value = 'shop'
+    say(cartNotice(item, status))
+  } finally {
+    busy.value = false
+  }
+}
+
+function show() {
+  if (localChat)
+    axios
+      .get(chatUrl + '/mode')
+      .then(({ data }) => {
+        mode.value = data.mode
+      })
+      .catch(() => {
+        mode.value = '未連線'
+      })
+  open.value = true
+  nextTick(() => inputEl.value.focus())
+  scrollDown()
+}
+
+function close() {
+  open.value = false
+  nextTick(() => launcherEl.value.focus())
+}
+
+function scrollDown() {
+  nextTick(() => {
+    const log = logEl.value
+    if (log) log.scrollTop = log.scrollHeight
+  })
+}
+
+function send(value, followUp = false) {
+  const question = value.trim()
+  if (!question || busy.value || failed.value || shopProposal.value) return
+  choosing.value = false
+  compared.value = false
+  cartDestination.value = ''
+  if (/冷泡/.test(question))
+    intent.value = /紅茶|綠茶/.test(question) ? '' : 'cold'
+  else if (/新手|入門/.test(question)) intent.value = 'beginner'
+  else if (/自己喝|自用/.test(question)) intent.value = 'personal'
+  else if (followUp || /送長輩|送朋友/.test(question)) intent.value = ''
+  else if (/送禮|禮盒/.test(question)) intent.value = 'gift'
+  else if (!/打開|開啟|加入購物車/.test(question)) intent.value = ''
+  messages.value.push({
+    id: 'user-' + ++sequence,
+    role: 'user',
+    parts: [{ type: 'text', text: question }],
+  })
+  draft.value = ''
+  reply(question)
+}
+
+async function reply(question) {
+  if (busy.value) return
+  busy.value = true
+  if (pendingChat.value) {
+    const message = messages.value.at(-2)
+    const part = message.parts.find((p) => p.state === 'approval-requested')
+    if (part) await resolveCart(message, part, false)
+  }
+  failed.value = ''
+  scrollDown()
+  try {
+    if (localChat && streaming.value) {
+      await streamReply(question)
+      return
+    }
+    const start = performance.now()
+    const answer = await askTea(question)
+    results.value = answer.products || []
+    historyStart.value = messages.value.length + 1
+    const parts = []
+    if (answer.products?.length)
+      parts.push({
+        type: 'tool-searchProducts',
+        toolCallId: 'json-' + sequence,
+        state: 'output-available',
+        input: {},
+        output: { products: answer.products },
+      })
+    parts.push({ type: 'text', text: answer.text, state: 'done' })
+    const times = localChat
+      ? ['JSON 完成 ' + Math.round(performance.now() - start) + ' ms']
+      : undefined
+    messages.value.push({
+      id: 'assistant-' + sequence,
+      role: 'assistant',
+      parts,
+      metadata: { times },
+    })
+  } catch {
+    failed.value = question
+  } finally {
+    busy.value = false
+    scrollDown()
+  }
+}
+
+function inspectParts(parts) {
+  return JSON.stringify(
+    parts,
+    (key, value) =>
+      key === 'approval' ? { ...value, id: '（已隱藏）' } : value,
+    2,
+  )
+}
+
+async function decideCart(message, part, approved) {
+  if (busy.value) return
+  busy.value = true
+  try {
+    await resolveCart(message, part, approved)
+  } finally {
+    busy.value = false
+    scrollDown()
+  }
+}
+
+async function resolveCart(message, part, approved) {
+  const chat = pendingChat.value
+  if (!chat || chat.lastMessage.id !== message.id) return
+  const item = cartItem(message, part)
+  if (approved && !item) return
+  pendingChat.value = null
+  const metadata = message.metadata
+  try {
+    await chat.addToolApprovalResponse({ id: part.approval.id, approved })
+    await chat.sendMessage()
+    if (chat.error) throw chat.error
+    if (metadata.context?.destination === 'shop') {
+      if (!approved) return
+      const grant = chat.lastMessage.metadata?.grant
+      if (
+        !grant?.executionId ||
+        grant.toolCallId !== part.toolCallId ||
+        !sameCartItem(item, grant.item)
+      )
+        throw new Error('cart')
+      const status = await cart.addConfirmedItem(item)
+      if (['added', 'duplicate', 'unknown'].includes(status))
+        cartDestination.value = 'shop'
+      // 回報中斷時保留商城結果，絕不重送寫入。
+      try {
+        await chat.sendMessage(undefined, { body: { status } })
+        if (
+          chat.error ||
+          !chat.lastMessage.parts.some((p) => p.type === 'text' && p.text)
+        )
+          throw new Error('cart-report')
+      } catch {
+        messages.value.find((m) => m.id === message.id).metadata.notice =
+          cartNotice(item, status)
+      }
+      return
+    }
+    const result = chat.lastMessage.parts.find(
+      (p) => p.toolCallId === part.toolCallId,
+    )
+    if (result?.state === 'output-available') {
+      if (!approved || result.output?.id !== item.id) throw new Error('cart')
+      cartDestination.value = 'demo'
+      if (demoCart.value.some((p) => p.id === item.id)) {
+        metadata.notice = '商品已在練習購物車中，未重複加入。'
+      } else {
+        demoCart.value.push(result.output)
+        metadata.notice = '練習購物車共 ' + demoCart.value.length + ' 件。'
+      }
+    }
+  } catch {
+    const current = messages.value.find((m) => m.id === message.id)
+    if (current)
+      current.metadata.notice = '確認失效或連線失敗，請重新提出要求。'
+  }
+}
+
+function productAt(match) {
+  const order = match?.[1] || ''
+  const position =
+    Number(order) || '零一二三四五六七八九'.indexOf(order.replace('兩', '二'))
+  return results.value[position - 1]
+}
+
+function sameCartItem(item, snapshot) {
+  return (
+    snapshot?.qty === 1 &&
+    snapshot.id === item.id &&
+    snapshot.title === item.title &&
+    snapshot.price === item.price
+  )
+}
+
+function cartItem(message, part) {
+  const question = message.metadata.question
+  const item = productAt(
+    question
+      .replace(/\s/g, '')
+      .match(
+        /^(?:請)?(?:幫我)?(?:把|將)?第([一二兩三四五六七八九]|[0-9]+)(?:款|個|件)(?:商品)?加入購物車[。！!？?]?$/,
+      ),
+  )
+  if (!item || item.id !== part.input?.productId) return null
+  const context = message.metadata.context
+  if (context?.destination === 'shop' && !sameCartItem(item, context.item))
+    return null
+  return item
+}
+
+async function navigateTo(target, context, match) {
+  const item = productAt(match)
+  const prefix = context.destination === 'shop' ? '/product/' : '/tea-demo/'
+  if (!item || target !== prefix + encodeURIComponent(item.id))
+    return '商品不符'
+  try {
+    const path = router.resolve(target).path
+    await router.push(target)
+    if (route.path === path) {
+      return
+    }
+  } catch {
+    // 路由載入失敗也要回報。
+  }
+
+  return '導頁失敗'
+}
+
+async function streamReply(question) {
+  requests.value = []
+  const productIds = results.value.map((item) => item.id)
+  const history = messages.value
+    .slice(historyStart.value, -1)
+    .filter((m) => m.role === 'assistant' && m.metadata?.question)
+    .map((m) => ({
+      question: m.metadata.question.slice(0, 500),
+      answer: m.parts
+        .filter((p) => p.type === 'text')
+        .map((p) => p.text)
+        .join(' ')
+        .slice(0, 500),
+    }))
+    .filter((t) => t.answer)
+    .slice(-4)
+  const start = performance.now()
+  const index = messages.value.length
+  const match = question
+    .replace(/\s/g, '')
+    .match(
+      /^(?:請)?(?:幫我)?(?:打開|開啟)第([一二兩三四五六七八九]|[0-9]+)(?:款|個|件)(?:商品)?[。！!？?]?$/,
+    )
+  const { createTeaChat } = await import('@/methods/teaChat')
+  const metadata = { question, times: [] }
+  const mark = (label) =>
+    metadata.times.push(
+      label + ' ' + Math.round(performance.now() - start) + ' ms',
+    )
+  let first = true
+  let tool = true
+  const chat = createTeaChat({
+    api: chatUrl,
+    onRequest: () => recordRequest(),
+    lecture: lecture.value,
+    onError: () => {
+      const trace = requests.value.at(-1)
+      if (trace) trace.failed = true
+    },
+    request: { question, productIds, history },
+    navigate: (path, context) => navigateTo(path, context, match),
+    render: (reply) => {
+      if (reply.role !== 'assistant') return
+      if (reply.metadata?.usage) metadata.usage = reply.metadata.usage
+      const context = reply.metadata?.context
+      if (context && !metadata.context) {
+        const omitted = history.length - context.turns
+        metadata.context = {
+          ...context,
+          omitted,
+          history: history.slice(omitted),
+        }
+      }
+      if (first && reply.parts.some((p) => p.type === 'text' && p.text)) {
+        mark('首段')
+        first = false
+      }
+      if (tool && reply.parts.some((p) => p.state === 'output-available')) {
+        mark('工具')
+        tool = false
+      }
+      messages.value[index] = { ...reply, metadata }
+      scrollDown()
+    },
+  })
+  await chat.sendMessage({ text: question })
+  if (chat.error || !messages.value[index]) {
+    if (metadata.context?.navigationId) {
+      messages.value[index].metadata.notice = '導頁流程中斷，未收到完整回覆。'
+      return
+    }
+    messages.value.splice(index, 1)
+    throw chat.error || new Error('incomplete stream')
+  }
+  const parts = chat.lastMessage.parts
+  const search = parts.find(
+    (p) => p.type === 'tool-searchProducts' && p.state === 'output-available',
+  )
+  if (search) {
+    latestSearchId.value = chat.lastMessage.id
+    results.value = search.output.products || []
+    historyStart.value = index
+  }
+  if (
+    parts.some(
+      (p) => p.type === 'tool-addToCart' && p.state === 'approval-requested',
+    )
+  )
+    pendingChat.value = chat
+  mark('完成')
+}
+
+async function askTea(question) {
+  if (localChat) {
+    const { data } = await axios.post(chatUrl, { question }, { timeout: 10000 })
+    if (typeof data?.text !== 'string' || !Array.isArray(data.products)) {
+      throw new Error('chat')
+    }
+    return data
+  }
+  return localReply(question)
+}
+
+async function localReply(question) {
+  if (!/禮盒|紅茶|冷泡/.test(question))
+    return { text: await mockReply(question) }
+  const cold = question.includes('冷泡')
+  const category = question.includes('禮盒')
+    ? 'gift'
+    : question.includes('紅茶')
+      ? 'black'
+      : question.includes('綠茶')
+        ? 'green'
+        : 'all'
+  const amount = question.match(/(\d+)\s*元?以?內/)
+  const maxPrice = amount
+    ? Number(amount[1])
+    : /千元以?內/.test(question)
+      ? 1000
+      : null
+  const { data } = await axios.get(apiUrl('products/all'), {
+    timeout: 10000,
+  })
+  if (!data.success || !Array.isArray(data.products)) throw new Error('api')
+  const products = searchProducts(
+    data.products.filter(
+      (p) =>
+        p?.title &&
+        (!cold || p.title.includes('冷泡')) &&
+        Number.isFinite(p.price) &&
+        p.price >= 0,
+    ),
+    { category, maxPrice, limit: 3 },
+  )
+  const text = products.length
+    ? '找到 ' + products.length + ' 款商品，點「查看」了解詳情。'
+    : '換個預算或茶種試試看。'
+  return { text, products }
+}
+
+async function mockReply(question) {
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  if (!navigator.onLine) throw new Error('offline')
+  if (question.includes('冷泡'))
+    return '可以先試試冷泡烏龍。你喜歡清爽的花香，還是濃一點的焙火香？'
+  if (question.includes('禮'))
+    return '送禮可以從口味挑起。對方平常喝紅茶還是烏龍茶？'
+  return '目前可以試著問我「想挑千元內的茶禮盒」。'
+}
+
+watch(open, (value) => {
+  if (!value) lab.value = false
+})
+watch(
+  () => route.path,
+  () => {
+    if (window.matchMedia('(max-width: 991.98px)').matches) open.value = false
+  },
+)
+
+onMounted(() => {
+  window.addEventListener('keydown', onEscape)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onEscape)
+})
 </script>
 
 <style scoped lang="scss">

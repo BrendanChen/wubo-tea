@@ -1,5 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import memberAuth from '../methods/memberAuth'
+import { useMemberStore } from '../stores/member'
 
 const routes = [
   // ---------- 前台 ----------
@@ -122,7 +122,7 @@ const router = createRouter({
 
 // 會員中心需要先登入
 router.beforeEach((to) => {
-  if (to.meta.requiresMember && !memberAuth.current()) {
+  if (to.meta.requiresMember && !useMemberStore().refresh()) {
     return { path: '/member/login', query: { redirect: to.fullPath } }
   }
 })

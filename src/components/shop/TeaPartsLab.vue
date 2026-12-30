@@ -70,86 +70,80 @@
   </section>
 </template>
 
-<script>
-export default {
-  data() {
-    return {
-      scenario: 'found',
-      step: 0,
-      timer: null,
-      labels: ['接收參數', '開始查詢', '收到工具結果', '追加文字'],
-    }
-  },
-  computed: {
-    budget() {
-      return this.scenario === 'empty' ? 100 : 800
-    },
-    parts() {
-      // 依播放位置重建快照，方便倒回比較。前三步沿用同一個工具呼叫。
-      const tool = {
-        type: 'tool-searchProducts',
-        toolCallId: 'search-1',
-        state: 'input-streaming',
-        input: { category: 'gift' },
-      }
-      if (this.step === 0) return [tool]
-      tool.state = 'input-available'
-      tool.input = { category: 'gift', maxPrice: this.budget, limit: 3 }
-      if (this.step === 1) return [tool]
-      tool.state = 'output-available'
-      const product = {
-        id: 'P003',
-        title: '雙茶禮盒',
-        category: 'gift',
-        price: 800,
-      }
-      tool.output =
-        this.scenario === 'failed'
-          ? { success: false, error: '目前無法查詢商品，請稍後再試。' }
-          : {
-              success: true,
-              products: this.scenario === 'found' ? [product] : [],
-            }
-      if (this.step === 2) return [tool]
-      const text = {
-        found: '找到一款符合預算的禮盒，點開卡片就能查看商品編號。',
-        empty: '要試試提高預算，或看看其他茶品嗎？',
-        failed: '這次無法確認有哪些商品符合預算。',
-      }
-      return [tool, { type: 'text', text: text[this.scenario] }]
-    },
-    note() {
-      if (this.step === 0) return '目前只有分類，預算還沒傳完。'
-      if (this.step === 1) return '搜尋條件已齊全，工具還沒回傳結果。'
-      if (this.step === 3) return '原本的工具區塊仍在，後面多了一個 text。'
-      if (this.scenario === 'failed')
-        return '工具有回傳結果，但 success 為 false，不能說查無商品。'
-      if (this.scenario === 'empty') return '查詢成功，products 是空陣列。'
-      return '先點開商品卡，再按下一步。文字還沒來，卡片已能操作。'
-    },
-  },
-  beforeUnmount() {
-    this.pause()
-  },
-  methods: {
-    pause() {
-      clearInterval(this.timer)
-      this.timer = null
-    },
-    move(step) {
-      this.pause()
-      this.step = step
-    },
-    toggle() {
-      if (this.timer !== null) return this.pause()
-      if (this.step === 3) this.step = 0
-      this.timer = setInterval(() => {
-        this.step++
-        if (this.step === 3) this.pause()
-      }, 3000)
-    },
-  },
+<script setup>
+import { computed, onBeforeUnmount, ref } from 'vue'
+
+const labels = ['接收參數', '開始查詢', '收到工具結果', '追加文字']
+
+const scenario = ref('found')
+const step = ref(0)
+const timer = ref(null)
+
+const budget = computed(() => (scenario.value === 'empty' ? 100 : 800))
+const parts = computed(() => {
+  // 依播放位置重建快照，方便倒回比較。前三步沿用同一個工具呼叫。
+  const tool = {
+    type: 'tool-searchProducts',
+    toolCallId: 'search-1',
+    state: 'input-streaming',
+    input: { category: 'gift' },
+  }
+  if (step.value === 0) return [tool]
+  tool.state = 'input-available'
+  tool.input = { category: 'gift', maxPrice: budget.value, limit: 3 }
+  if (step.value === 1) return [tool]
+  tool.state = 'output-available'
+  const product = {
+    id: 'P003',
+    title: '雙茶禮盒',
+    category: 'gift',
+    price: 800,
+  }
+  tool.output =
+    scenario.value === 'failed'
+      ? { success: false, error: '目前無法查詢商品，請稍後再試。' }
+      : {
+          success: true,
+          products: scenario.value === 'found' ? [product] : [],
+        }
+  if (step.value === 2) return [tool]
+  const text = {
+    found: '找到一款符合預算的禮盒，點開卡片就能查看商品編號。',
+    empty: '要試試提高預算，或看看其他茶品嗎？',
+    failed: '這次無法確認有哪些商品符合預算。',
+  }
+  return [tool, { type: 'text', text: text[scenario.value] }]
+})
+const note = computed(() => {
+  if (step.value === 0) return '目前只有分類，預算還沒傳完。'
+  if (step.value === 1) return '搜尋條件已齊全，工具還沒回傳結果。'
+  if (step.value === 3) return '原本的工具區塊仍在，後面多了一個 text。'
+  if (scenario.value === 'failed')
+    return '工具有回傳結果，但 success 為 false，不能說查無商品。'
+  if (scenario.value === 'empty') return '查詢成功，products 是空陣列。'
+  return '先點開商品卡，再按下一步。文字還沒來，卡片已能操作。'
+})
+
+function pause() {
+  clearInterval(timer.value)
+  timer.value = null
 }
+
+function move(target) {
+  pause()
+  step.value = target
+}
+
+function toggle() {
+  if (timer.value !== null) return pause()
+  if (step.value === 3) step.value = 0
+  timer.value = setInterval(() => {
+    step.value++
+    if (step.value === 3) pause()
+  }, 3000)
+}
+
+onBeforeUnmount(pause)
 </script>
 
 <style scoped>
