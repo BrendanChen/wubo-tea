@@ -18,7 +18,7 @@
     <div v-else-if="status === 'error'" class="ft-panel ft-state">
       <i class="bi bi-wifi-off" aria-hidden="true"></i>
       <p>購物車載入失敗，請檢查網路連線。</p>
-      <button type="button" class="btn btn-outline-primary" @click="getCart">
+      <button type="button" class="btn btn-outline-primary" @click="getCart()">
         重新載入
       </button>
     </div>
@@ -79,7 +79,7 @@
           <div class="item__qty">
             <QtyStepper
               :model-value="item.qty"
-              :disabled="busyId === item.id"
+              :disabled="updating"
               :label="`${item.product.title} 的數量`"
               @update:model-value="(qty) => updateCart(item, qty)"
             />
@@ -91,7 +91,7 @@
             <button
               type="button"
               class="btn btn-link text-secondary"
-              :disabled="busyId === item.id"
+              :disabled="updating"
               :aria-label="`刪除 ${item.product.title}`"
               @click="delCartItem(item)"
             >
@@ -119,7 +119,7 @@
           <button
             type="submit"
             class="btn btn-outline-primary"
-            :disabled="!couponCode || couponLoading"
+            :disabled="!couponCode || updating"
           >
             <span
               v-if="couponLoading"
@@ -155,7 +155,17 @@
             已折抵 ${{ $filters.currency(total - finalTotal) }}
           </span>
         </div>
+        <!-- 更新完成前不能結帳，避免訂單頁顯示舊的數量與金額 -->
+        <button
+          v-if="updating"
+          type="button"
+          class="btn btn-primary btn-lg checkout-bar__btn"
+          disabled
+        >
+          更新中…
+        </button>
         <router-link
+          v-else
           to="/order"
           class="btn btn-primary btn-lg checkout-bar__btn"
           >去結帳</router-link
@@ -173,6 +183,9 @@ import cartHelper from '@/methods/cartHelper'
 import emitter from '@/methods/emitter'
 import { apiUrl } from '@/methods/api'
 
+// 更新期間會鎖住按鈕，連線卡住時最多等 10 秒
+const options = { timeout: 10000 }
+
 export default {
   components: { QtyStepper, CheckoutSteps },
   data() {
@@ -189,11 +202,16 @@ export default {
     }
   },
   computed: {
+    // 數量、刪除、優惠券一次只處理一項
+    updating() {
+      return this.busyId !== '' || this.couponLoading
+    },
     hasDiscount() {
       return Math.round(this.finalTotal) < Math.round(this.total)
     },
   },
   created() {
+    this.cartRequest = 0
     this.getCart()
   },
   mounted() {
@@ -210,30 +228,35 @@ export default {
     },
     getCart(silent = false) {
       if (!silent) this.status = 'loading'
+      const since = cartHelper.getVersion()
+      const request = ++this.cartRequest
       return this.$http
-        .get(apiUrl('cart'))
+        .get(apiUrl('cart'), options)
         .then((res) => {
+          // 只採用最新一次查詢，避免較晚回來的舊結果蓋掉畫面
+          if (request !== this.cartRequest) return
           if (!res.data.success) throw new Error('api')
           this.carts = res.data.data.carts
           this.total = res.data.data.total
           this.finalTotal = res.data.data.final_total ?? res.data.data.total
           this.status = 'done'
 
-          // 伺服器上的購物車是空的，就把本機紀錄的商品清掉，讓紅點歸零
-          if (this.carts.length === 0) {
-            cartHelper.clearCart()
-          }
+          // 本機紀錄以伺服器為準，紅點與「已在購物車」才會正確
+          cartHelper.syncCartItems(this.carts, since)
         })
         .catch(() => {
-          if (!silent) this.status = 'error'
+          if (request !== this.cartRequest) return
+          if (!silent || this.status === 'loading') this.status = 'error'
         })
     },
     updateCart(item, qty) {
       this.busyId = item.id
       this.$http
-        .put(apiUrl(`cart/${item.id}`), {
-          data: { product_id: item.product_id, qty },
-        })
+        .put(
+          apiUrl(`cart/${item.id}`),
+          { data: { product_id: item.product_id, qty } },
+          options,
+        )
         .then((res) => {
           if (!res.data.success) throw new Error('api')
           return this.getCart(true)
@@ -242,7 +265,10 @@ export default {
           emitter.emit('push-message', {
             style: 'danger',
             title: '更新數量失敗',
+            content: '請確認購物車的內容',
           })
+          // 逾時不代表沒寫入，重新讀取實際的數量
+          return this.getCart(true)
         })
         .finally(() => {
           this.busyId = ''
@@ -251,7 +277,7 @@ export default {
     delCartItem(item) {
       this.busyId = item.id
       this.$http
-        .delete(apiUrl(`cart/${item.id}`))
+        .delete(apiUrl(`cart/${item.id}`), options)
         .then((res) => {
           if (!res.data.success) throw new Error('api')
           // 本機紀錄的是「商品 id」，不是購物車項目 id
@@ -263,7 +289,12 @@ export default {
           return this.getCart(true)
         })
         .catch(() => {
-          emitter.emit('push-message', { style: 'danger', title: '刪除失敗' })
+          emitter.emit('push-message', {
+            style: 'danger',
+            title: '刪除失敗',
+            content: '請確認購物車的內容',
+          })
+          return this.getCart(true)
         })
         .finally(() => {
           this.busyId = ''
@@ -273,7 +304,7 @@ export default {
       this.couponLoading = true
       this.couponMessage = ''
       this.$http
-        .post(apiUrl('coupon'), { data: { code: this.couponCode } })
+        .post(apiUrl('coupon'), { data: { code: this.couponCode } }, options)
         .then((res) => {
           this.couponOk = res.data.success
           this.couponMessage = res.data.success
