@@ -26,64 +26,46 @@
   </nav>
 </template>
 
-<script>
-import emitter from '@/methods/emitter'
-import cartHelper from '@/methods/cartHelper'
+<script setup>
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+import { useCartStore } from '@/stores/cart'
 
-export default {
-  name: 'MobileTabBar',
-  data() {
-    return {
-      cartCount: cartHelper.getCartItemIds().length,
-      tabs: [
-        {
-          to: '/',
-          label: '首頁',
-          icon: 'bi-house',
-          iconActive: 'bi-house-fill',
-          exact: true,
-        },
-        {
-          to: '/products',
-          label: '商品',
-          icon: 'bi-grid',
-          iconActive: 'bi-grid-fill',
-        },
-        {
-          to: '/cart',
-          label: '購物車',
-          icon: 'bi-cart3',
-          iconActive: 'bi-cart-fill',
-          badge: true,
-        },
-        {
-          to: '/member',
-          label: '我的',
-          icon: 'bi-person',
-          iconActive: 'bi-person-fill',
-        },
-      ],
-    }
+const route = useRoute()
+const cart = useCartStore()
+const cartCount = computed(() => cart.count)
+
+const tabs = [
+  {
+    to: '/',
+    label: '首頁',
+    icon: 'bi-house',
+    iconActive: 'bi-house-fill',
+    exact: true,
   },
-  mounted() {
-    emitter.on('cartUpdated', this.refresh)
-    emitter.on('cartDelete', this.refresh)
+  {
+    to: '/products',
+    label: '商品',
+    icon: 'bi-grid',
+    iconActive: 'bi-grid-fill',
   },
-  beforeUnmount() {
-    emitter.off('cartUpdated', this.refresh)
-    emitter.off('cartDelete', this.refresh)
+  {
+    to: '/cart',
+    label: '購物車',
+    icon: 'bi-cart3',
+    iconActive: 'bi-cart-fill',
+    badge: true,
   },
-  methods: {
-    refresh() {
-      this.cartCount = (
-        JSON.parse(localStorage.getItem('cartItemIds')) || []
-      ).length
-    },
-    isActive(t) {
-      const path = this.$route.path
-      return t.exact ? path === t.to : path.startsWith(t.to)
-    },
+  {
+    to: '/member',
+    label: '我的',
+    icon: 'bi-person',
+    iconActive: 'bi-person-fill',
   },
+]
+
+function isActive(t) {
+  return t.exact ? route.path === t.to : route.path.startsWith(t.to)
 }
 </script>
 

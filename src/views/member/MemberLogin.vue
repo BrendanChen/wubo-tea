@@ -98,44 +98,41 @@
   </div>
 </template>
 
-<script>
-import memberAuth, { IS_DEMO, DEMO_ACCOUNT } from '@/methods/memberAuth'
+<script setup>
+import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { IS_DEMO as isDemo, DEMO_ACCOUNT as demo } from '@/methods/memberAuth'
+import { useMemberStore } from '@/stores/member'
+import { useToastStore } from '@/stores/toast'
 
-export default {
-  data() {
-    return {
-      isDemo: IS_DEMO,
-      demo: DEMO_ACCOUNT,
-      form: { email: '', password: '' },
-      showPassword: false,
-      loading: false,
-      error: '',
-    }
-  },
-  methods: {
-    fillDemo() {
-      this.form.email = DEMO_ACCOUNT.account
-      this.form.password = DEMO_ACCOUNT.password
-      this.error = ''
-    },
-    async submit() {
-      this.loading = true
-      this.error = ''
-      try {
-        const member = await memberAuth.login(this.form)
-        this.$router.replace(this.$route.query.redirect || '/member')
-        this.emitter.emit('push-message', {
-          style: 'success',
-          title: `歡迎回來，${member.name}`,
-        })
-      } catch (e) {
-        this.error = e.message
-      } finally {
-        this.loading = false
-      }
-    },
-  },
-  inject: ['emitter'],
+const route = useRoute()
+const router = useRouter()
+const memberStore = useMemberStore()
+const toast = useToastStore()
+
+const form = ref({ email: '', password: '' })
+const showPassword = ref(false)
+const loading = ref(false)
+const error = ref('')
+
+function fillDemo() {
+  form.value.email = demo.account
+  form.value.password = demo.password
+  error.value = ''
+}
+
+async function submit() {
+  loading.value = true
+  error.value = ''
+  try {
+    const member = await memberStore.login(form.value)
+    router.replace(route.query.redirect || '/member')
+    toast.push({ style: 'success', title: `歡迎回來，${member.name}` })
+  } catch (e) {
+    error.value = e.message
+  } finally {
+    loading.value = false
+  }
 }
 </script>
 

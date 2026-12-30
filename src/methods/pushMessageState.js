@@ -1,8 +1,10 @@
-import emitter from '@/methods/emitter'
+import { useToastStore } from '@/stores/toast'
 
+// 把 API 回應統一轉成成功或失敗的 toast
 export default function (response, title = '更新') {
+  const toast = useToastStore()
   if (response.data.success) {
-    emitter.emit('push-message', {
+    toast.push({
       style: 'success',
       title: `${title}成功`,
     })
@@ -12,7 +14,7 @@ export default function (response, title = '更新') {
       typeof response.data.message === 'string'
         ? [response.data.message]
         : response.data.message
-    emitter.emit('push-message', {
+    toast.push({
       style: 'danger',
       title: `${title}失敗`,
       content: message.join('、'),

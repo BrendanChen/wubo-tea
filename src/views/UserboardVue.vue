@@ -18,8 +18,9 @@
   <MobileTabBar v-if="showTabBar" />
 </template>
 
-<script>
-import emitter from '@/methods/emitter'
+<script setup>
+import { computed, onBeforeUnmount, useTemplateRef } from 'vue'
+import { useRoute } from 'vue-router'
 import { registerShopTools } from '@/methods/webmcpTools'
 import ShopHeader from '@/components/shop/ShopHeader.vue'
 import TeaChat from '@/components/shop/TeaChat.vue'
@@ -28,29 +29,18 @@ import MobileTabBar from '@/components/shop/MobileTabBar.vue'
 import ToastMessages from '@/components/ToastMessages.vue'
 
 // 前台版型：頂部列 + 內容 + 頁尾 + 手機底部選單
-export default {
-  components: { ShopHeader, ShopFooter, MobileTabBar, ToastMessages, TeaChat },
-  provide() {
-    return { emitter }
-  },
-  computed: {
-    // 商品頁、購物車、結帳頁底部有自己的固定按鈕列，就不顯示底部選單
-    showTabBar() {
-      return !this.$route.meta.ownBottomBar
-    },
-  },
-  created() {
-    // 只在前台提供 WebMCP 工具，進入後台或管理員登入頁就撤銷
-    this.removeShopTools = registerShopTools()
-  },
-  beforeUnmount() {
-    this.removeShopTools()
-  },
-  methods: {
-    focusMain() {
-      this.$refs.main.focus()
-    },
-  },
+const route = useRoute()
+const mainEl = useTemplateRef('main')
+
+// 商品頁、購物車、結帳頁底部有自己的固定按鈕列，就不顯示底部選單
+const showTabBar = computed(() => !route.meta.ownBottomBar)
+
+// 只在前台提供 WebMCP 工具，進入後台或管理員登入頁就撤銷
+const removeShopTools = registerShopTools()
+onBeforeUnmount(removeShopTools)
+
+function focusMain() {
+  mainEl.value.focus()
 }
 </script>
 

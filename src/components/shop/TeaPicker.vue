@@ -84,11 +84,12 @@
   </section>
 </template>
 
-<script>
-import cartHelper from '@/methods/cartHelper'
-import emitter from '@/methods/emitter'
+<script setup>
+import { computed, ref } from 'vue'
+import { currency } from '@/methods/filters'
 import { getProductImage } from '@/methods/productImage'
 import { getGiftContents, getServings } from '@/methods/servings'
+import { useCartStore } from '@/stores/cart'
 import fallbackImage from '@/assets/images/products-image.jpg'
 
 // 每種喝法推三款，第一款是主推；理由取自商品說明。
@@ -141,59 +142,40 @@ const ways = [
   },
 ]
 
-export default {
-  name: 'TeaPicker',
-  props: {
-    products: { type: Array, required: true },
-    loadingItem: { type: String, default: '' },
-  },
-  emits: ['add'],
-  data: () => ({ ways, current: 0, cartIds: cartHelper.getCartItemIds() }),
-  computed: {
-    picks() {
-      return this.ways[this.current].picks
-        .map(([id, why]) => ({
-          product: this.products.find((p) => p.id === id),
-          why,
-        }))
-        .filter((pick) => pick.product)
-    },
-    main() {
-      return this.picks[0]
-    },
-    others() {
-      return this.picks.slice(1)
-    },
-    inCart() {
-      return this.cartIds.includes(this.main.product.id)
-    },
-    buttonText() {
-      if (this.loadingItem === this.main.product.id) return '加入中…'
-      return this.inCart ? '已在購物車' : '加入購物車'
-    },
-  },
-  created() {
-    emitter.on('cartUpdated', this.syncCart)
-    emitter.on('cartDelete', this.syncCart)
-  },
-  beforeUnmount() {
-    emitter.off('cartUpdated', this.syncCart)
-    emitter.off('cartDelete', this.syncCart)
-  },
-  methods: {
-    syncCart() {
-      this.cartIds = [...cartHelper.getCartItemIds()]
-    },
-    image(product) {
-      return getProductImage(product) || fallbackImage
-    },
-    spec(product) {
-      const servings = getServings(product)
-      if (!servings) return getGiftContents(product) || product.unit
-      const each = this.$filters.currency(servings.each)
-      return `${servings.amount}，每${servings.word}約 NT$${each}`
-    },
-  },
+const props = defineProps({
+  products: { type: Array, required: true },
+  loadingItem: { type: String, default: '' },
+})
+defineEmits(['add'])
+
+const cart = useCartStore()
+const current = ref(0)
+
+const picks = computed(() =>
+  ways[current.value].picks
+    .map(([id, why]) => ({
+      product: props.products.find((p) => p.id === id),
+      why,
+    }))
+    .filter((pick) => pick.product),
+)
+const main = computed(() => picks.value[0])
+const others = computed(() => picks.value.slice(1))
+const inCart = computed(() => cart.has(main.value.product.id))
+const buttonText = computed(() => {
+  if (props.loadingItem === main.value.product.id) return '加入中…'
+  return inCart.value ? '已在購物車' : '加入購物車'
+})
+
+function image(product) {
+  return getProductImage(product) || fallbackImage
+}
+
+function spec(product) {
+  const servings = getServings(product)
+  if (!servings) return getGiftContents(product) || product.unit
+  const each = currency(servings.each)
+  return `${servings.amount}，每${servings.word}約 NT$${each}`
 }
 </script>
 

@@ -121,8 +121,22 @@
   </div>
 </template>
 
-<script>
-import modalMixin from '@/mixins/modalMixin'
+<script setup>
+import { ref, watch } from 'vue'
+import { useModal } from '@/composables/useModal'
+
+const props = defineProps({
+  coupon: { type: Object, default: () => ({}) },
+  isNew: { type: Boolean, default: false },
+  saving: { type: Boolean, default: false },
+})
+const emit = defineEmits(['update-coupon'])
+
+const { showModal, hideModal } = useModal()
+defineExpose({ showModal, hideModal })
+
+const temp = ref({})
+const dueDate = ref('')
 
 // 日期 <-> API 用的 unix 秒數
 const toDateInput = (unix) => {
@@ -131,32 +145,17 @@ const toDateInput = (unix) => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
-export default {
-  name: 'CouponModal',
-  mixins: [modalMixin],
-  props: {
-    coupon: { type: Object, default: () => ({}) },
-    isNew: { type: Boolean, default: false },
-    saving: { type: Boolean, default: false },
+watch(
+  () => props.coupon,
+  (coupon) => {
+    temp.value = { is_enabled: 1, percent: 90, ...coupon }
+    dueDate.value = toDateInput(coupon.due_date)
   },
-  emits: ['update-coupon'],
-  data() {
-    return { modal: {}, temp: {}, dueDate: '' }
-  },
-  watch: {
-    coupon() {
-      this.temp = { is_enabled: 1, percent: 90, ...this.coupon }
-      this.dueDate = toDateInput(this.coupon.due_date)
-    },
-  },
-  methods: {
-    submit() {
-      // 到期日當天 23:59:59 前都有效
-      const due = Math.floor(
-        new Date(`${this.dueDate}T23:59:59`).getTime() / 1000,
-      )
-      this.$emit('update-coupon', { ...this.temp, due_date: due })
-    },
-  },
+)
+
+function submit() {
+  // 到期日當天 23:59:59 前都有效
+  const due = Math.floor(new Date(`${dueDate.value}T23:59:59`).getTime() / 1000)
+  emit('update-coupon', { ...temp.value, due_date: due })
 }
 </script>

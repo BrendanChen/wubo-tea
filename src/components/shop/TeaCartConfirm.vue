@@ -16,15 +16,13 @@
     </div>
   </section>
 </template>
-<script>
-export default {
-  props: {
-    item: { type: Object, required: true },
-    demo: Boolean,
-    busy: Boolean,
-  },
-  emits: ['decide'],
-}
+<script setup>
+defineProps({
+  item: { type: Object, required: true },
+  demo: Boolean,
+  busy: Boolean,
+})
+defineEmits(['decide'])
 </script>
 <style scoped>
 .title {

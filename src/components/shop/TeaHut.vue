@@ -204,7 +204,8 @@
   </section>
 </template>
 
-<script>
+<script setup>
+import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { categoryLabel } from '@/methods/categories'
 
 // 每種茶先推一款。後台下架該商品時，改推同類的第一款，說明改用商品自己的風味。
@@ -228,38 +229,33 @@ const teas = [
   label: categoryLabel(category),
 }))
 
-export default {
-  name: 'TeaHut',
-  props: {
-    products: { type: Array, default: () => [] },
-  },
-  data: () => ({ teas, current: 0, parting: false }),
-  computed: {
-    tea() {
-      return this.teas[this.current]
-    },
-    product() {
-      return (
-        this.products.find((p) => p.id === this.tea.id) ||
-        this.products.find((p) => p.category === this.tea.category)
-      )
-    },
-    note() {
-      if (this.product.id === this.tea.id) return this.tea.note
-      return this.product.flavor?.tags?.join('、') || ''
-    },
-  },
-  methods: {
-    // 換茶：茶湯變色，霧讓開一下再停住
-    pour(i) {
-      this.current = i
-      this.parting = false
-      this.$nextTick(() => {
-        this.$refs.hut.getBoundingClientRect() // 強制重排，動畫才會重新播放
-        this.parting = true
-      })
-    },
-  },
+const props = defineProps({
+  products: { type: Array, default: () => [] },
+})
+
+const hutEl = useTemplateRef('hut')
+const current = ref(0)
+const parting = ref(false)
+
+const tea = computed(() => teas[current.value])
+const product = computed(
+  () =>
+    props.products.find((p) => p.id === tea.value.id) ||
+    props.products.find((p) => p.category === tea.value.category),
+)
+const note = computed(() => {
+  if (product.value.id === tea.value.id) return tea.value.note
+  return product.value.flavor?.tags?.join('、') || ''
+})
+
+// 換茶：茶湯變色，霧讓開一下再停住
+function pour(i) {
+  current.value = i
+  parting.value = false
+  nextTick(() => {
+    hutEl.value.getBoundingClientRect() // 強制重排，動畫才會重新播放
+    parting.value = true
+  })
 }
 </script>
 

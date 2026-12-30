@@ -40,20 +40,15 @@
     </div>
   </div>
 </template>
-<script>
-import modalMixin from '@/mixins/modalMixin'
+<script setup>
+import { useModal } from '@/composables/useModal'
 
-export default {
-  props: {
-    item: { type: Object, default: () => ({}) },
-    kind: { type: String, default: '' }, // 例如「產品」「訂單」「優惠券」
-  },
-  emits: ['del-item'],
-  data() {
-    return {
-      modal: '',
-    }
-  },
-  mixins: [modalMixin],
-}
+defineProps({
+  item: { type: Object, default: () => ({}) },
+  kind: { type: String, default: '' }, // 例如「產品」「訂單」「優惠券」
+})
+defineEmits(['del-item'])
+
+const { showModal, hideModal } = useModal()
+defineExpose({ showModal, hideModal })
 </script>

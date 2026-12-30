@@ -42,17 +42,14 @@
   </nav>
 </template>
 
-<script>
+<script setup>
 // :pages="{ 頁碼資訊 }"
 // @emit-pages="更新頁面事件"
-export default {
-  props: ['pages'],
-  emits: ['emit-pages'],
-  methods: {
-    updatePage(page) {
-      if (page < 1 || page > this.pages.total_pages) return
-      this.$emit('emit-pages', page)
-    },
-  },
+const props = defineProps(['pages'])
+const emit = defineEmits(['emit-pages'])
+
+function updatePage(page) {
+  if (page < 1 || page > props.pages.total_pages) return
+  emit('emit-pages', page)
 }
 </script>

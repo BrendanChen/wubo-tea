@@ -55,43 +55,38 @@
   </main>
 </template>
 
-<script>
+<script setup>
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import axios from 'axios'
 import { rootUrl } from '@/methods/api'
 
-export default {
-  data() {
-    return {
-      user: {
-        username: '',
-        password: '',
-      },
-      isLoading: false,
-      error: '',
-    }
-  },
-  methods: {
-    signIn() {
-      this.isLoading = true
-      this.error = ''
-      this.$http
-        .post(rootUrl('admin/signin'), this.user)
-        .then((res) => {
-          if (res.data.success) {
-            const { token, expired } = res.data
-            document.cookie = `hexToken=${token}; expires=${new Date(expired)}`
-            this.$router.push('/dashboard/products')
-          } else {
-            this.error = res.data.message || '帳號或密碼錯誤'
-          }
-        })
-        .catch(() => {
-          this.error = '登入失敗，請檢查帳號密碼或網路連線'
-        })
-        .finally(() => {
-          this.isLoading = false
-        })
-    },
-  },
+const router = useRouter()
+
+const user = ref({ username: '', password: '' })
+const isLoading = ref(false)
+const error = ref('')
+
+function signIn() {
+  isLoading.value = true
+  error.value = ''
+  axios
+    .post(rootUrl('admin/signin'), user.value)
+    .then((res) => {
+      if (res.data.success) {
+        const { token, expired } = res.data
+        document.cookie = `hexToken=${token}; expires=${new Date(expired)}`
+        router.push('/dashboard/products')
+      } else {
+        error.value = res.data.message || '帳號或密碼錯誤'
+      }
+    })
+    .catch(() => {
+      error.value = '登入失敗，請檢查帳號密碼或網路連線'
+    })
+    .finally(() => {
+      isLoading.value = false
+    })
 }
 </script>
 

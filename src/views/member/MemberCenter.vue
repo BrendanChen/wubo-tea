@@ -53,29 +53,24 @@
   </div>
 </template>
 
-<script>
-import memberAuth, { IS_DEMO } from '@/methods/memberAuth'
+<script setup>
+import { useRouter } from 'vue-router'
+import { IS_DEMO as isDemo } from '@/methods/memberAuth'
+import { useMemberStore } from '@/stores/member'
+import { useToastStore } from '@/stores/toast'
 
-export default {
-  inject: ['emitter'],
-  data() {
-    return {
-      isDemo: IS_DEMO,
-      member: memberAuth.current() || { name: '', email: '', orders: [] },
-    }
-  },
-  computed: {
-    initial() {
-      return (this.member.name || '?').slice(0, 1).toUpperCase()
-    },
-  },
-  methods: {
-    logout() {
-      memberAuth.logout()
-      this.emitter.emit('push-message', { style: 'success', title: '已登出' })
-      this.$router.push('/')
-    },
-  },
+const router = useRouter()
+const memberStore = useMemberStore()
+const toast = useToastStore()
+
+// 進入頁面時的資料。登出後到離開頁面前，畫面內容維持不變
+const member = memberStore.member || { name: '', email: '', orders: [] }
+const initial = (member.name || '?').slice(0, 1).toUpperCase()
+
+function logout() {
+  memberStore.logout()
+  toast.push({ style: 'success', title: '已登出' })
+  router.push('/')
 }
 </script>
 

@@ -71,61 +71,34 @@
   </article>
 </template>
 
-<script>
+<script setup>
+import { computed } from 'vue'
 import { getFlavor } from '@/methods/flavor'
 import { getServings, getGiftContents } from '@/methods/servings'
 import { getProductImage } from '@/methods/productImage'
-import cartHelper from '@/methods/cartHelper'
-import emitter from '@/methods/emitter'
+import { useCartStore } from '@/stores/cart'
 import fallbackImage from '@/assets/images/products-image.jpg'
 
-export default {
-  name: 'ShopProductCard',
-  props: {
-    product: { type: Object, required: true },
-    loading: { type: Boolean, default: false },
-  },
-  emits: ['add'],
-  data: () => ({ fallbackImage, inCart: false }),
-  computed: {
-    image() {
-      return getProductImage(this.product) || this.fallbackImage
-    },
-    flavorText() {
-      const flavor = getFlavor(this.product)
-      return flavor ? flavor.tags.slice(0, 2).join('、') : ''
-    },
-    saved() {
-      const { price, origin_price: origin } = this.product
-      return origin > price && price > 0 ? origin - price : 0
-    },
-    servings() {
-      return getServings(this.product)
-    },
-    giftContents() {
-      return getGiftContents(this.product)
-    },
-  },
-  watch: {
-    'product.id'() {
-      this.syncCart()
-    },
-  },
-  created() {
-    this.syncCart()
-    emitter.on('cartUpdated', this.syncCart)
-    emitter.on('cartDelete', this.syncCart)
-  },
-  beforeUnmount() {
-    emitter.off('cartUpdated', this.syncCart)
-    emitter.off('cartDelete', this.syncCart)
-  },
-  methods: {
-    syncCart() {
-      this.inCart = cartHelper.isInCart(this.product.id)
-    },
-  },
-}
+const props = defineProps({
+  product: { type: Object, required: true },
+  loading: { type: Boolean, default: false },
+})
+defineEmits(['add'])
+
+const cart = useCartStore()
+
+const inCart = computed(() => cart.has(props.product.id))
+const image = computed(() => getProductImage(props.product) || fallbackImage)
+const flavorText = computed(() => {
+  const flavor = getFlavor(props.product)
+  return flavor ? flavor.tags.slice(0, 2).join('、') : ''
+})
+const saved = computed(() => {
+  const { price, origin_price: origin } = props.product
+  return origin > price && price > 0 ? origin - price : 0
+})
+const servings = computed(() => getServings(props.product))
+const giftContents = computed(() => getGiftContents(props.product))
 </script>
 
 <style scoped lang="scss">

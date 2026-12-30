@@ -242,161 +242,141 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import axios from 'axios'
 import QtyStepper from '@/components/shop/QtyStepper.vue'
-import cartHelper from '@/methods/cartHelper'
-import emitter from '@/methods/emitter'
 import { categoryLabel } from '@/methods/categories'
 import { apiUrl } from '@/methods/api'
-import { addToCart } from '@/methods/cartActions'
 import { getFlavor } from '@/methods/flavor'
 import { getProductImage, isPackImage } from '@/methods/productImage'
+import { useCartStore } from '@/stores/cart'
 
-export default {
-  components: { QtyStepper },
-  data() {
-    return {
-      product: {},
-      status: 'loading', // loading | done | error
-      activeImage: '',
-      qty: 1,
-      adding: false,
-      inCart: false,
-    }
-  },
-  computed: {
-    flavor() {
-      return getFlavor(this.product)
-    },
-    flavorProfile() {
-      if (!this.flavor?.profile) return []
-      const { aroma, sweet, roast, body } = this.flavor.profile
-      return [
-        { label: '香氣', score: aroma },
-        { label: '甜度', score: sweet },
-        { label: '焙火', score: roast },
-        { label: '濃郁', score: body },
-      ]
-    },
-    brewItems() {
-      if (!this.flavor?.brew) return []
-      const { grams, ml, temp, seconds, infusions } = this.flavor.brew
-      const hours = Math.floor(seconds / 3600)
-      const minutes = Math.floor(seconds / 60) % 60
-      const remainder = seconds % 60
-      const time = [
-        hours && `${hours} 小時`,
-        minutes && `${minutes} 分鐘`,
-        remainder && `${remainder} 秒`,
-      ]
-        .filter(Boolean)
-        .join(' ')
+const route = useRoute()
+const router = useRouter()
+const cart = useCartStore()
 
-      const items = [
-        { label: '茶葉', icon: 'bi-flower1', value: `${grams}g` },
-        { label: '水量', icon: 'bi-droplet', value: `${ml}ml` },
-        {
-          label: '水溫',
-          icon: 'bi-thermometer',
-          value: temp == null ? '冷泡' : `${temp}°C`,
-        },
-        { label: '時間', icon: 'bi-hourglass-split', value: time },
-      ]
-      if (infusions > 1) {
-        items.push({
-          label: '可回沖',
-          icon: 'bi-arrow-repeat',
-          value: `${infusions} 次`,
-        })
-      }
-      return items
-    },
-    visibleContent() {
-      const { content } = this.product
-      if (!content || !this.flavor?.brew) return content
+const product = ref({})
+const status = ref('loading') // loading | done | error
+const activeImage = ref('')
+const qty = ref(1)
+const adding = ref(false)
 
-      // 有沖泡卡片時，保留商品內容中的其他說明。
-      return content
-        .split(/\r?\n/)
-        .filter((line) => !/^\s*(沖泡建議|冷泡方式|煮奶茶方式)/.test(line))
-        .join('\n')
-        .trim()
+const inCart = computed(() => cart.has(route.params.id))
+const flavor = computed(() => getFlavor(product.value))
+const flavorProfile = computed(() => {
+  if (!flavor.value?.profile) return []
+  const { aroma, sweet, roast, body } = flavor.value.profile
+  return [
+    { label: '香氣', score: aroma },
+    { label: '甜度', score: sweet },
+    { label: '焙火', score: roast },
+    { label: '濃郁', score: body },
+  ]
+})
+const brewItems = computed(() => {
+  if (!flavor.value?.brew) return []
+  const { grams, ml, temp, seconds, infusions } = flavor.value.brew
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor(seconds / 60) % 60
+  const remainder = seconds % 60
+  const time = [
+    hours && `${hours} 小時`,
+    minutes && `${minutes} 分鐘`,
+    remainder && `${remainder} 秒`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  const items = [
+    { label: '茶葉', icon: 'bi-flower1', value: `${grams}g` },
+    { label: '水量', icon: 'bi-droplet', value: `${ml}ml` },
+    {
+      label: '水溫',
+      icon: 'bi-thermometer',
+      value: temp == null ? '冷泡' : `${temp}°C`,
     },
-    images() {
-      const extra = Array.isArray(this.product.imagesUrl)
-        ? this.product.imagesUrl
-        : []
-      return [getProductImage(this.product), ...extra].filter(Boolean)
-    },
-    showPackNote() {
-      return isPackImage(this.product)
-    },
-    discount() {
-      const { price, origin_price: origin } = this.product
-      if (!origin || !price || origin <= price) return 0
-      return Math.round((1 - price / origin) * 100)
-    },
-    categoryName() {
-      return categoryLabel(this.product.category)
-    },
-  },
-  watch: {
-    // 從一個商品頁連到另一個商品頁時重新載入
-    '$route.params.id'(id) {
-      if (id) this.getProduct()
-    },
-  },
-  created() {
-    this.getProduct()
-  },
-  mounted() {
-    emitter.on('cartUpdated', this.syncInCart)
-    emitter.on('cartDelete', this.syncInCart)
-  },
-  beforeUnmount() {
-    emitter.off('cartUpdated', this.syncInCart)
-    emitter.off('cartDelete', this.syncInCart)
-  },
-  methods: {
-    getProduct() {
-      const productId = this.$route.params.id
-      this.status = 'loading'
-      this.qty = 1
-      this.syncInCart()
-      this.$http
-        .get(apiUrl(`product/${productId}`))
-        .then((res) => {
-          if (!res.data.success) throw new Error('not found')
-          this.product = res.data.product
-          this.activeImage = getProductImage(this.product)
-          this.status = 'done'
-          document.title = `${this.product.title}｜霧泊茶間`
-        })
-        .catch(() => {
-          this.status = 'error'
-        })
-    },
-    syncInCart() {
-      this.inCart = cartHelper.isInCart(this.$route.params.id)
-    },
-    addCart() {
-      this.adding = true
-      return addToCart(this.product.id, this.qty).finally(() => {
-        this.adding = false
-      })
-    },
-    buyNow() {
-      // 已經在購物車就直接過去；否則先加入再前往
-      if (cartHelper.isInCart(this.product.id)) {
-        this.$router.push('/cart')
-        return
-      }
-      this.addCart().then((ok) => {
-        if (ok) this.$router.push('/cart')
-      })
-    },
-  },
+    { label: '時間', icon: 'bi-hourglass-split', value: time },
+  ]
+  if (infusions > 1) {
+    items.push({
+      label: '可回沖',
+      icon: 'bi-arrow-repeat',
+      value: `${infusions} 次`,
+    })
+  }
+  return items
+})
+const visibleContent = computed(() => {
+  const { content } = product.value
+  if (!content || !flavor.value?.brew) return content
+
+  // 有沖泡卡片時，保留商品內容中的其他說明。
+  return content
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*(沖泡建議|冷泡方式|煮奶茶方式)/.test(line))
+    .join('\n')
+    .trim()
+})
+const images = computed(() => {
+  const extra = Array.isArray(product.value.imagesUrl)
+    ? product.value.imagesUrl
+    : []
+  return [getProductImage(product.value), ...extra].filter(Boolean)
+})
+const showPackNote = computed(() => isPackImage(product.value))
+const discount = computed(() => {
+  const { price, origin_price: origin } = product.value
+  if (!origin || !price || origin <= price) return 0
+  return Math.round((1 - price / origin) * 100)
+})
+const categoryName = computed(() => categoryLabel(product.value.category))
+
+function getProduct() {
+  status.value = 'loading'
+  qty.value = 1
+  axios
+    .get(apiUrl(`product/${route.params.id}`))
+    .then((res) => {
+      if (!res.data.success) throw new Error('not found')
+      product.value = res.data.product
+      activeImage.value = getProductImage(product.value)
+      status.value = 'done'
+      document.title = `${product.value.title}｜霧泊茶間`
+    })
+    .catch(() => {
+      status.value = 'error'
+    })
 }
+
+function addCart() {
+  adding.value = true
+  return cart.addToCart(product.value.id, qty.value).finally(() => {
+    adding.value = false
+  })
+}
+
+function buyNow() {
+  // 已經在購物車就直接過去；否則先加入再前往
+  if (cart.has(product.value.id)) {
+    router.push('/cart')
+    return
+  }
+  addCart().then((ok) => {
+    if (ok) router.push('/cart')
+  })
+}
+
+getProduct()
+
+// 從一個商品頁連到另一個商品頁時重新載入
+watch(
+  () => route.params.id,
+  (id) => {
+    if (id) getProduct()
+  },
+)
 </script>
 
 <style scoped lang="scss">

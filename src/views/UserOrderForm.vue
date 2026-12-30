@@ -178,88 +178,81 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import axios from 'axios'
 import { getProductImage } from '@/methods/productImage'
 import CheckoutSteps from '@/components/shop/CheckoutSteps.vue'
-import cartHelper from '@/methods/cartHelper'
-import emitter from '@/methods/emitter'
-import memberAuth from '@/methods/memberAuth'
 import { apiUrl } from '@/methods/api'
+import { useCartStore } from '@/stores/cart'
+import { useMemberStore } from '@/stores/member'
 
-export default {
-  components: { CheckoutSteps },
-  data() {
-    const member = memberAuth.current()
-    return {
-      carts: [],
-      total: 0,
-      finalTotal: 0,
-      status: 'loading',
-      submitting: false,
-      submitError: '',
-      form: {
-        user: {
-          // 有登入會員就先帶入姓名、Email
-          name: member ? member.name : '',
-          // 示範帳號 user 不是 Email，就不帶入
-          email: member && member.email.includes('@') ? member.email : '',
-          tel: '',
-          address: '',
-        },
-        message: '',
-      },
-    }
+const router = useRouter()
+const cart = useCartStore()
+const memberStore = useMemberStore()
+const member = memberStore.refresh()
+
+const carts = ref([])
+const total = ref(0)
+const finalTotal = ref(0)
+const status = ref('loading')
+const submitting = ref(false)
+const submitError = ref('')
+const form = ref({
+  user: {
+    // 有登入會員就先帶入姓名、Email
+    name: member ? member.name : '',
+    // 示範帳號 user 不是 Email，就不帶入
+    email: member && member.email.includes('@') ? member.email : '',
+    tel: '',
+    address: '',
   },
-  created() {
-    this.loadCart()
-  },
-  mounted() {
-    // 填寫資料時購物車有變動，送出前要看得到最新的商品與金額
-    emitter.on('cartUpdated', this.loadCart)
-  },
-  beforeUnmount() {
-    emitter.off('cartUpdated', this.loadCart)
-  },
-  methods: {
-    getProductImage,
-    loadCart() {
-      return this.$http
-        .get(apiUrl('cart'))
-        .then((res) => {
-          if (res.data.success) {
-            this.carts = res.data.data.carts
-            this.total = res.data.data.total
-            this.finalTotal = res.data.data.final_total ?? res.data.data.total
-          }
-        })
-        .finally(() => {
-          this.status = 'done'
-        })
-    },
-    createOrder() {
-      this.submitting = true
-      this.submitError = ''
-      this.$http
-        .post(apiUrl('order'), { data: this.form })
-        .then((res) => {
-          if (!res.data.success) {
-            this.submitError = res.data.message || '訂單建立失敗，請再試一次'
-            return
-          }
-          // 訂單成立後伺服器會清空購物車，本機紀錄一起清掉
-          cartHelper.clearCart()
-          memberAuth.addOrder(res.data.orderId)
-          this.$router.push(`/checkout/${res.data.orderId}`)
-        })
-        .catch(() => {
-          this.submitError = '訂單建立失敗，請檢查網路連線後再試一次'
-        })
-        .finally(() => {
-          this.submitting = false
-        })
-    },
-  },
+  message: '',
+})
+
+function loadCart() {
+  return axios
+    .get(apiUrl('cart'))
+    .then((res) => {
+      if (res.data.success) {
+        carts.value = res.data.data.carts
+        total.value = res.data.data.total
+        finalTotal.value = res.data.data.final_total ?? res.data.data.total
+      }
+    })
+    .finally(() => {
+      status.value = 'done'
+    })
 }
+
+function createOrder() {
+  submitting.value = true
+  submitError.value = ''
+  axios
+    .post(apiUrl('order'), { data: form.value })
+    .then((res) => {
+      if (!res.data.success) {
+        submitError.value = res.data.message || '訂單建立失敗，請再試一次'
+        return
+      }
+      // 訂單成立後伺服器會清空購物車，本機紀錄一起清掉
+      cart.clear()
+      memberStore.addOrder(res.data.orderId)
+      router.push(`/checkout/${res.data.orderId}`)
+    })
+    .catch(() => {
+      submitError.value = '訂單建立失敗，請檢查網路連線後再試一次'
+    })
+    .finally(() => {
+      submitting.value = false
+    })
+}
+
+loadCart()
+
+// 填寫資料時購物車有變動，送出前要看得到最新的商品與金額
+watch(() => cart.addedCount, loadCart, { flush: 'sync' })
 </script>
 
 <style scoped lang="scss">

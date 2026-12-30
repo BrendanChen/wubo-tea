@@ -1,10 +1,10 @@
 import { nextTick } from 'vue'
 import axios from 'axios'
 import { apiUrl } from './api'
-import { addConfirmedItem } from './cartActions'
 import { categories, categoryLabel } from './categories'
 import { getFlavor } from './flavor'
 import { filterCatalog } from './productCatalog'
+import { useCartStore } from '@/stores/cart'
 
 // 給瀏覽器 AI Agent 使用的工具。回傳內容會送到 Agent 的模型供應商，
 // 所以只挑必要欄位。inputSchema 不會強制檢查輸入，每個工具都要自己驗證。
@@ -236,7 +236,7 @@ export function createAddToCartTool() {
         }
         signal?.throwIfAborted()
 
-        const status = await addConfirmedItem(product)
+        const status = await useCartStore().addConfirmedItem(product)
         if (status === 'unavailable') {
           return fail('目前無法讀取購物車或商品，沒有加入購物車。')
         }

@@ -105,111 +105,105 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref, useTemplateRef } from 'vue'
+import axios from 'axios'
 import ProductModal from '@/components/ProductModal.vue'
 import PaginationVue from '@/components/PaginationVue.vue'
 import DelModal from '@/components/DelModal.vue'
 import { categoryLabel } from '@/methods/categories'
 import { adminUrl } from '@/methods/api'
+import { useToastStore } from '@/stores/toast'
 
-export default {
-  data() {
-    return {
-      products: [],
-      pagination: {},
-      tempProduct: {},
-      isNew: false,
-      isLoading: false,
-      saving: false,
-    }
-  },
-  components: {
-    ProductModal,
-    DelModal,
-    PaginationVue,
-  },
-  inject: ['emitter'],
-  methods: {
-    categoryLabel,
-    getProducts(page = 1) {
-      this.isLoading = true
-      this.$http
-        .get(adminUrl(`products/?page=${page}`))
-        .then((res) => {
-          if (res.data.success) {
-            this.products = res.data.products
-            this.pagination = res.data.pagination
-          }
-        })
-        .finally(() => {
-          this.isLoading = false
-        })
-    },
-    openModal(isNew, item) {
-      this.tempProduct = isNew ? {} : { ...item }
-      this.isNew = isNew
-      this.$refs.productModal.showModal()
-    },
-    updateProduct(item) {
-      this.tempProduct = item
-      // 新增
-      let api = adminUrl('product')
-      let httpMethod = 'post'
-      // 編輯
-      if (!this.isNew) {
-        api = adminUrl(`product/${item.id}`)
-        httpMethod = 'put'
+const toast = useToastStore()
+const productModal = useTemplateRef('productModal')
+const delModal = useTemplateRef('delModal')
+
+const products = ref([])
+const pagination = ref({})
+const tempProduct = ref({})
+const isNew = ref(false)
+const isLoading = ref(false)
+const saving = ref(false)
+
+function getProducts(page = 1) {
+  isLoading.value = true
+  axios
+    .get(adminUrl(`products/?page=${page}`))
+    .then((res) => {
+      if (res.data.success) {
+        products.value = res.data.products
+        pagination.value = res.data.pagination
       }
-      this.saving = true
-      this.$http[httpMethod](api, { data: this.tempProduct })
-        .then((response) => {
-          if (response.data.success) {
-            this.$refs.productModal.hideModal()
-            this.getProducts(this.pagination.current_page || 1)
-            this.emitter.emit('push-message', {
-              style: 'success',
-              title: this.isNew ? '產品已新增' : '產品已更新',
-            })
-          } else {
-            const msg = response.data.message
-            this.emitter.emit('push-message', {
-              style: 'danger',
-              title: '儲存失敗',
-              content: Array.isArray(msg) ? msg.join('、') : msg,
-            })
-          }
-        })
-        .catch(() => {
-          this.emitter.emit('push-message', {
-            style: 'danger',
-            title: '儲存失敗',
-            content: '請檢查網路連線',
-          })
-        })
-        .finally(() => {
-          this.saving = false
-        })
-    },
-    // 開啟刪除 Modal
-    openDelProductModal(item) {
-      this.tempProduct = { ...item }
-      this.$refs.delModal.showModal()
-    },
-    delProduct() {
-      this.$http
-        .delete(adminUrl(`product/${this.tempProduct.id}`))
-        .then((response) => {
-          this.$refs.delModal.hideModal()
-          this.emitter.emit('push-message', {
-            style: response.data.success ? 'success' : 'danger',
-            title: response.data.success ? '產品已刪除' : '刪除失敗',
-          })
-          this.getProducts(this.pagination.current_page || 1)
-        })
-    },
-  },
-  created() {
-    this.getProducts()
-  },
+    })
+    .finally(() => {
+      isLoading.value = false
+    })
 }
+
+function openModal(createNew, item) {
+  tempProduct.value = createNew ? {} : { ...item }
+  isNew.value = createNew
+  productModal.value.showModal()
+}
+
+function updateProduct(item) {
+  tempProduct.value = item
+  // 新增
+  let api = adminUrl('product')
+  let httpMethod = 'post'
+  // 編輯
+  if (!isNew.value) {
+    api = adminUrl(`product/${item.id}`)
+    httpMethod = 'put'
+  }
+  saving.value = true
+  axios[httpMethod](api, { data: tempProduct.value })
+    .then((response) => {
+      if (response.data.success) {
+        productModal.value.hideModal()
+        getProducts(pagination.value.current_page || 1)
+        toast.push({
+          style: 'success',
+          title: isNew.value ? '產品已新增' : '產品已更新',
+        })
+      } else {
+        const msg = response.data.message
+        toast.push({
+          style: 'danger',
+          title: '儲存失敗',
+          content: Array.isArray(msg) ? msg.join('、') : msg,
+        })
+      }
+    })
+    .catch(() => {
+      toast.push({
+        style: 'danger',
+        title: '儲存失敗',
+        content: '請檢查網路連線',
+      })
+    })
+    .finally(() => {
+      saving.value = false
+    })
+}
+
+// 開啟刪除 Modal
+function openDelProductModal(item) {
+  tempProduct.value = { ...item }
+  delModal.value.showModal()
+}
+
+function delProduct() {
+  axios.delete(adminUrl(`product/${tempProduct.value.id}`)).then((response) => {
+    delModal.value.hideModal()
+    toast.push({
+      style: response.data.success ? 'success' : 'danger',
+      title: response.data.success ? '產品已刪除' : '刪除失敗',
+    })
+    getProducts(pagination.value.current_page || 1)
+  })
+}
+
+getProducts()
 </script>

@@ -2,17 +2,14 @@
   <div class="spinner" :class="size"></div>
 </template>
 
-<script>
-export default {
-  name: 'SpinnerVue',
-  props: {
-    size: {
-      type: String,
-      default: 'sm', // 預設尺寸 small
-      validator: (value) => ['sm', 'md', 'lg'].includes(value), // 驗證函式，限制 size 的值只能是 'sm', 'md', 或 'lg' 三種之一
-    },
+<script setup>
+defineProps({
+  size: {
+    type: String,
+    default: 'sm', // 預設尺寸 small
+    validator: (value) => ['sm', 'md', 'lg'].includes(value), // 驗證函式，限制 size 的值只能是 'sm', 'md', 或 'lg' 三種之一
   },
-}
+})
 </script>
 
 <style scoped>

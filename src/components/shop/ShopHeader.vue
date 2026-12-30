@@ -79,70 +79,40 @@
   </header>
 </template>
 
-<script>
-import emitter from '@/methods/emitter'
-import memberAuth from '@/methods/memberAuth'
+<script setup>
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { categories } from '@/methods/categories'
+import { useCartStore } from '@/stores/cart'
+import { useMemberStore } from '@/stores/member'
+import { useToastStore } from '@/stores/toast'
 
-export default {
-  name: 'ShopHeader',
-  data() {
-    return {
-      keyword: '',
-      cartCount: 0,
-      member: memberAuth.current(),
-      categories,
-    }
+const route = useRoute()
+const router = useRouter()
+const cart = useCartStore()
+const memberStore = useMemberStore()
+const toast = useToastStore()
+
+const keyword = ref('')
+const cartCount = computed(() => cart.count)
+const member = computed(() => memberStore.member)
+
+watch(
+  () => route.query.q,
+  (q) => {
+    keyword.value = q || ''
   },
-  watch: {
-    '$route.query.q': {
-      immediate: true,
-      handler(q) {
-        this.keyword = q || ''
-      },
-    },
-  },
-  mounted() {
-    // 購物車紅點：初始從 localStorage 讀，之後聽 mitt 事件更新（邏輯同原本 UserboardVue）
-    this.getCartCount()
-    emitter.on('cartUpdated', this.updateCart)
-    emitter.on('cartDelete', this.delCart)
-    emitter.on('memberChanged', this.refreshMember)
-  },
-  beforeUnmount() {
-    emitter.off('cartUpdated', this.updateCart)
-    emitter.off('cartDelete', this.delCart)
-    emitter.off('memberChanged', this.refreshMember)
-  },
-  methods: {
-    search() {
-      const query = this.keyword ? { q: this.keyword } : {}
-      this.$router.push({ path: '/products', query })
-    },
-    getCartCount() {
-      const cart = JSON.parse(localStorage.getItem('cartItemIds')) || []
-      this.cartCount = cart.length
-    },
-    updateCart(productId) {
-      const cart = JSON.parse(localStorage.getItem('cartItemIds')) || []
-      if (!cart.includes(productId)) {
-        cart.push(productId)
-        localStorage.setItem('cartItemIds', JSON.stringify(cart))
-      }
-      this.cartCount = cart.length
-    },
-    delCart() {
-      const cart = JSON.parse(localStorage.getItem('cartItemIds')) || []
-      this.cartCount = cart.length
-    },
-    refreshMember() {
-      this.member = memberAuth.current()
-    },
-    logoutMember() {
-      memberAuth.logout()
-      emitter.emit('push-message', { style: 'success', title: '已登出' })
-    },
-  },
+  { immediate: true },
+)
+
+function search() {
+  const query = keyword.value ? { q: keyword.value } : {}
+  router.push({ path: '/products', query })
+}
+
+function logoutMember() {
+  memberStore.logout()
+  toast.push({ style: 'success', title: '已登出' })
 }
 </script>
 

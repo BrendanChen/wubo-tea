@@ -129,107 +129,94 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import axios from 'axios'
 import ShopProductCard from '@/components/shop/ShopProductCard.vue'
 import { categories, categoryLabel } from '@/methods/categories'
 import { apiUrl } from '@/methods/api'
-import { addToCart } from '@/methods/cartActions'
 import { filterCatalog } from '@/methods/productCatalog'
+import { useCartStore } from '@/stores/cart'
 
 // 商品列表：一次取得全部商品，在前端依分類、關鍵字、排序篩選。
 // 分類、搜尋、排序都放在網址參數（?category=&q=&sort=），可以分享或按上一頁。
-export default {
-  components: { ShopProductCard },
-  data() {
-    return {
-      products: [],
-      status: 'loading', // loading | done | error
-      loadingItem: '',
-      sortOptions: [
-        { value: 'default', label: '綜合' },
-        { value: 'discount', label: '特價優先' },
-      ],
-    }
-  },
-  computed: {
-    category() {
-      return this.$route.query.category || 'all'
-    },
-    keyword() {
-      return (this.$route.query.q || '').trim()
-    },
-    sort() {
-      return this.$route.query.sort || 'default'
-    },
-    categoryOptions() {
-      return [{ value: 'all', label: '所有商品' }, ...categories]
-    },
-    pageTitle() {
-      return this.category === 'all' ? '所有商品' : categoryLabel(this.category)
-    },
-    priceSortLabel() {
-      return this.sort === 'price-asc'
-        ? '價格：由高到低排序'
-        : '價格：由低到高排序'
-    },
-    shown() {
-      const list = filterCatalog(this.products, {
-        category: this.category,
-        keyword: this.keyword,
-      })
-      const discountRate = (p) =>
-        p.origin_price ? p.price / p.origin_price : 1
-      const sorters = {
-        'price-asc': (a, b) => a.price - b.price,
-        'price-desc': (a, b) => b.price - a.price,
-        discount: (a, b) => discountRate(a) - discountRate(b),
-      }
-      return sorters[this.sort] ? [...list].sort(sorters[this.sort]) : list
-    },
-  },
-  created() {
-    this.getAll()
-  },
-  methods: {
-    getAll() {
-      this.status = 'loading'
-      this.$http
-        .get(apiUrl('products/all'))
-        .then((res) => {
-          if (!res.data.success) throw new Error('api')
-          this.products = res.data.products
-          this.status = 'done'
-        })
-        .catch(() => {
-          this.status = 'error'
-        })
-    },
-    countOf(value) {
-      if (value === 'all') return this.products.length
-      return this.products.filter((p) => p.category === value).length
-    },
-    setQuery(patch) {
-      const query = { ...this.$route.query, ...patch }
-      if (query.category === 'all') delete query.category
-      if (query.sort === 'default') delete query.sort
-      Object.keys(query).forEach(
-        (k) => query[k] === undefined && delete query[k],
-      )
-      this.$router.replace({ query })
-    },
-    togglePriceSort() {
-      this.setQuery({
-        sort: this.sort === 'price-asc' ? 'price-desc' : 'price-asc',
-      })
-    },
-    addCart(id) {
-      this.loadingItem = id
-      addToCart(id).finally(() => {
-        this.loadingItem = ''
-      })
-    },
-  },
+const route = useRoute()
+const router = useRouter()
+const cart = useCartStore()
+
+const sortOptions = [
+  { value: 'default', label: '綜合' },
+  { value: 'discount', label: '特價優先' },
+]
+const categoryOptions = [{ value: 'all', label: '所有商品' }, ...categories]
+
+const products = ref([])
+const status = ref('loading') // loading | done | error
+const loadingItem = ref('')
+
+const category = computed(() => route.query.category || 'all')
+const keyword = computed(() => (route.query.q || '').trim())
+const sort = computed(() => route.query.sort || 'default')
+const pageTitle = computed(() =>
+  category.value === 'all' ? '所有商品' : categoryLabel(category.value),
+)
+const priceSortLabel = computed(() =>
+  sort.value === 'price-asc' ? '價格：由高到低排序' : '價格：由低到高排序',
+)
+const shown = computed(() => {
+  const list = filterCatalog(products.value, {
+    category: category.value,
+    keyword: keyword.value,
+  })
+  const discountRate = (p) => (p.origin_price ? p.price / p.origin_price : 1)
+  const sorters = {
+    'price-asc': (a, b) => a.price - b.price,
+    'price-desc': (a, b) => b.price - a.price,
+    discount: (a, b) => discountRate(a) - discountRate(b),
+  }
+  return sorters[sort.value] ? [...list].sort(sorters[sort.value]) : list
+})
+
+function getAll() {
+  status.value = 'loading'
+  axios
+    .get(apiUrl('products/all'))
+    .then((res) => {
+      if (!res.data.success) throw new Error('api')
+      products.value = res.data.products
+      status.value = 'done'
+    })
+    .catch(() => {
+      status.value = 'error'
+    })
 }
+
+function countOf(value) {
+  if (value === 'all') return products.value.length
+  return products.value.filter((p) => p.category === value).length
+}
+
+function setQuery(patch) {
+  const query = { ...route.query, ...patch }
+  if (query.category === 'all') delete query.category
+  if (query.sort === 'default') delete query.sort
+  Object.keys(query).forEach((k) => query[k] === undefined && delete query[k])
+  router.replace({ query })
+}
+
+function togglePriceSort() {
+  setQuery({ sort: sort.value === 'price-asc' ? 'price-desc' : 'price-asc' })
+}
+
+function addCart(id) {
+  loadingItem.value = id
+  cart.addToCart(id).finally(() => {
+    loadingItem.value = ''
+  })
+}
+
+getAll()
 </script>
 
 <style scoped lang="scss">

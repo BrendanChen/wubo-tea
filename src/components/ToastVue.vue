@@ -28,22 +28,21 @@
     </div>
   </div>
 </template>
-<script>
+<script setup>
+import { computed, onMounted, useTemplateRef } from 'vue'
 import Toast from 'bootstrap/js/dist/toast'
 
-export default {
-  name: 'ToastVue',
-  props: ['msg'],
-  computed: {
-    icon() {
-      if (this.msg.style === 'danger') return 'bi-x-circle-fill'
-      if (this.msg.style === 'success') return 'bi-check-circle-fill'
-      return 'bi-info-circle-fill'
-    },
-  },
-  mounted() {
-    const toast = new Toast(this.$refs.toast, { delay: 4000 })
-    toast.show()
-  },
-}
+const props = defineProps(['msg'])
+
+const element = useTemplateRef('toast')
+
+const icon = computed(() => {
+  if (props.msg.style === 'danger') return 'bi-x-circle-fill'
+  if (props.msg.style === 'success') return 'bi-check-circle-fill'
+  return 'bi-info-circle-fill'
+})
+
+onMounted(() => {
+  new Toast(element.value, { delay: 4000 }).show()
+})
 </script>

@@ -56,36 +56,30 @@
   </article>
 </template>
 
-<script>
+<script setup>
+import { computed } from 'vue'
 import { categoryLabel } from '@/methods/categories'
 import { getFlavor } from '@/methods/flavor'
 import fallbackImage from '@/assets/images/products-image.jpg'
 
-export default {
-  name: 'ProductCard',
-  props: {
-    product: { type: Object, required: true },
-    preview: { type: Boolean, default: false },
-    showImage: { type: Boolean, default: true },
-    loading: { type: Boolean, default: false },
-  },
-  emits: ['add'],
-  data: () => ({ fallbackImage }),
-  computed: {
-    flavorText() {
-      const flavor = getFlavor(this.product)
-      return flavor ? flavor.tags.slice(0, 2).join('・') : ''
-    },
-    discount() {
-      const { price, origin_price: origin } = this.product
-      if (!origin || !price || origin <= price) return 0
-      return Math.round((1 - price / origin) * 100)
-    },
-    categoryName() {
-      return categoryLabel(this.product.category)
-    },
-  },
-}
+const props = defineProps({
+  product: { type: Object, required: true },
+  preview: { type: Boolean, default: false },
+  showImage: { type: Boolean, default: true },
+  loading: { type: Boolean, default: false },
+})
+defineEmits(['add'])
+
+const flavorText = computed(() => {
+  const flavor = getFlavor(props.product)
+  return flavor ? flavor.tags.slice(0, 2).join('・') : ''
+})
+const discount = computed(() => {
+  const { price, origin_price: origin } = props.product
+  if (!origin || !price || origin <= price) return 0
+  return Math.round((1 - price / origin) * 100)
+})
+const categoryName = computed(() => categoryLabel(props.product.category))
 </script>
 
 <style scoped lang="scss">
